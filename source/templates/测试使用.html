@@ -1,0 +1,370 @@
+/**
+ * 初始化四面板影像查看器（完善Label选择功能）
+ */
+const initFourPanelImageViewer = () => {
+  const patientSelect = document.getElementById('viewer-patient-select');
+  const niiSelect = document.getElementById('viewer-nii-select');
+  const labelSelect = document.getElementById('viewer-label-select');
+
+  // 存储当前选中的Label别名
+  let currentLabelAlias = '';
+
+  // 患者选择变更
+  patientSelect.addEventListener('change', async () => {
+    const patientId = patientSelect.value;
+    if (!patientId) {
+      niiSelect.innerHTML = '<option value="" class="bg-primary-dark">请先选择患者</option>';
+      niiSelect.disabled = true;
+      labelSelect.innerHTML = '<option value="" class="bg-primary-dark">请先选择影像文件</option>';
+      labelSelect.disabled = true;
+      resetAllViews();
+      currentLabelAlias = '';
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/get-patient-nii-files/${patientId}`);
+      const result = await response.json();
+      if (result.success && result.files?.length > 0) {
+        let options = '<option value="" class="bg-primary-dark">请选择影像文件</option>';
+        result.files.forEach(file => {
+          options += `<option value="${file.alias}" class="bg-primary-dark">${file.name}</option>`;
+        });
+        niiSelect.innerHTML = options;
+        niiSelect.disabled = false;
+      } else {
+        niiSelect.innerHTML = '<option value="" class="bg-primary-dark">该患者暂无影像文件</option>';
+        niiSelect.disabled = true;
+        labelSelect.innerHTML = '<option value="" class="bg-primary-dark">请先选择影像文件</option>';
+        labelSelect.disabled = true;
+        resetAllViews();
+        currentLabelAlias = '';
+      }
+    } catch (err) {
+      showMessage('加载NII文件失败', 'error');
+      niiSelect.disabled = true;
+      labelSelect.disabled = true;
+      resetAllViews();
+      currentLabelAlias = '';
+    }
+  });
+
+  // NII文件选择变更 - 加载对应的Label文件
+  niiSelect.addEventListener('change', async () => {
+    const patientId = patientSelect.value;
+    const niiAlias = niiSelect.value;
+
+    if (!patientId || !niiAlias) {
+      labelSelect.innerHTML = '<option value="" class="bg-primary-dark">请先选择影像文件</option>';
+      labelSelect.disabled = true;
+      resetAllViews();
+      currentLabelAlias = '';
+      return;
+    }
+
+    // 加载Label文件列表
+    try {
+      const response = await fetch(`${API_BASE_URL}/get-patient-label-files/${patientId}?nii_alias=${niiAlias}`);
+      const result = await response.json();
+
+      if (result.success && result.files?.length > 0) {
+        let options = '<option value="" class="bg-primary-dark">不使用Label</option>';
+        result.files.forEach(file => {
+          options += `<option value="${file.label_alias}" data-nii-alias="${file.alias}" class="bg-primary-dark">${file.name}</option>`;
+        });
+        labelSelect.innerHTML = options;
+        labelSelect.disabled = false;
+      } else {
+        labelSelect.innerHTML = '<option value="" class="bg-primary-dark">暂无可用Label文件</option>';
+        labelSelect.disabled = true;
+        currentLabelAlias = '';
+      }
+
+      // 加载影像（先不加载Label）
+      await loadAllViews(patientId, niiAlias);
+
+    } catch (err) {
+      showMessage('加载Label文件失败', 'error');
+      labelSelect.innerHTML = '<option value="" class="bg-primary-dark">加载Label失败</option>';
+      labelSelect.disabled = true;
+      currentLabelAlias = '';
+      // 仍然加载影像
+      await loadAllViews(patientId, niiAlias);
+    }
+  });
+
+  // Label文件选择变更
+  labelSelect.addEventListener('change', async () => {
+    const patientId = patientSelect.value;
+    const niiAlias = niiSelect.value;
+    currentLabelAlias = labelSelect.value;
+
+    if (patientId && niiAlias) {
+      // 重新加载影像，传入选中的Label别名
+      await loadAllViews(patientId, niiAlias, currentLabelAlias);
+    }
+  });
+
+  // 叠加模式/透明度切换监听
+  const overlayModeSelect = document.getElementById('overlay-mode-select');
+  const overlayAlphaSlider = document.getElementById('overlay-alpha-slider');
+
+  if (overlayModeSelect && overlayAlphaSlider) {
+    // 更新透明度显示
+    document.getElementById('overlay-alpha-value').textContent = overlayAlphaSlider.value;
+
+    // 模式切换时刷新所有视图
+    overlayModeSelect.addEventListener('change', () => {
+      const patientId = patientSelect.value;
+      const niiAlias = niiSelect.value;
+      if (patientId && niiAlias) {
+        loadAllViews(patientId, niiAlias, currentLabelAlias);
+      }
+    });
+
+    // 透明度调整时刷新所有视图
+    overlayAlphaSlider.addEventListener('input', () => {
+      document.getElementById('overlay-alpha-value').textContent = overlayAlphaSlider.value;
+      const patientId = patientSelect.value;
+      const niiAlias = niiSelect.value;
+      if (patientId && niiAlias) {
+        // 只刷新当前显示的切片，不重新加载所有数据
+        ['axial', 'sagittal', 'coronal'].forEach(viewType => {
+          if (viewStates[viewType].images.length > 0) {
+            renderViewPanel(viewType, patientId);
+          }
+        });
+      }
+    });
+  }
+};
+
+// 修改loadAllViews函数，支持传入label_alias
+const loadAllViews = async (patientId, niiAlias, labelAlias = '') => {
+  resetAllViews();
+
+  // 显示加载状态
+  ['axial', 'sagittal', 'coronal'].forEach(viewType => {
+    const panel = document.getElementById(`${viewType}-view`);
+    if (panel) {
+      panel.innerHTML = `
+        <div class="flex-grow flex items-center justify-center mb-3">
+          <div class="text-center py-8">
+            <i class="fas fa-spinner fa-spin text-accent-blue text-2xl"></i>
+            <p class="mt-2 text-text-muted">加载 ${viewType} 切片...</p>
+          </div>
+        </div>
+        <!-- 进度条和信息 -->
+        <div class="flex flex-col space-y-2">
+            <div class="flex justify-between items-center text-sm text-text-muted">
+                <span>1</span>
+                <span id="${viewType}-info">切片: 0 / 0</span>
+                <span id="${viewType}-total">-</span>
+            </div>
+            <input type="range" id="${viewType}-slider" min="0" max="0" value="0"
+                   class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider" disabled>
+        </div>
+      `;
+    }
+  });
+
+  try {
+    // 构建请求URL，添加label_alias参数
+    let url = `${API_BASE_URL}/get-patient-images/${patientId}/${niiAlias}`;
+    if (labelAlias) {
+      url += `?label_alias=${labelAlias}`;
+    }
+
+    const response = await fetch(url);
+    const result = await response.json();
+
+    if (!result.success || !result.imagesByDimension) {
+      throw new Error(result.message || '未返回有效图像数据');
+    }
+
+    const dimMap = {
+      axial: 'Axial',
+      sagittal: 'Sagittal',
+      coronal: 'Coronal'
+    };
+
+    // 分别处理每个视图
+    for (const [viewKey, dimName] of Object.entries(dimMap)) {
+      const images = result.imagesByDimension[dimName] || [];
+      viewStates[viewKey].images = images;
+      viewStates[viewKey].total = images.length;
+      viewStates[viewKey].index = 0;
+      viewStates[viewKey].labelAlias = result.labelAlias; // 保存Label别名
+
+      if (images.length > 0) {
+        renderViewPanel(viewKey, patientId);
+      } else {
+        const panel = document.getElementById(`${viewKey}-view`);
+        if (panel) panel.innerHTML = `
+          <div class="flex-grow flex items-center justify-center mb-3">
+            <div class="text-center py-8 text-yellow-500">
+              <i class="fas fa-exclamation-triangle"></i>
+              <p>该方向无切片</p>
+            </div>
+          </div>
+          <!-- 进度条和信息 -->
+          <div class="flex flex-col space-y-2">
+              <div class="flex justify-between items-center text-sm text-text-muted">
+                  <span>1</span>
+                  <span id="${viewKey}-info">切片: 0 / 0</span>
+                  <span id="${viewKey}-total">-</span>
+              </div>
+              <input type="range" id="${viewKey}-slider" min="0" max="0" value="0"
+                     class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider" disabled>
+          </div>
+        `;
+      }
+    }
+
+  } catch (err) {
+    console.error('加载影像失败:', err);
+    showMessage('加载影像数据失败', 'error');
+    resetAllViews();
+  }
+};
+
+// 修改renderViewPanel函数，使用选中的Label别名
+const renderViewPanel = (viewType, patientId) => {
+  const state = viewStates[viewType];
+  const panel = document.getElementById(`${viewType}-view`);
+  const infoText = document.getElementById(`${viewType}-info`);
+  const totalText = document.getElementById(`${viewType}-total`);
+
+  if (!panel || state.total === 0) return;
+
+  const currentImg = state.images[state.index];
+  const overlayMode = document.getElementById('overlay-mode-select')?.value || 'original';
+  let imgSrc = `${API_BASE_URL}/images/${patientId}/${currentImg}`;
+
+  // 维度映射
+  const dimMap = {
+    axial: 'Axial',
+    sagittal: 'Sagittal',
+    coronal: 'Coronal'
+  };
+  const dimName = dimMap[viewType] || 'Axial';
+
+  // 如果选择了Label且是叠加模式，调用叠加接口
+  const niiAlias = document.getElementById('viewer-nii-select')?.value || '';
+  const labelAlias = state.labelAlias || '';
+
+  if (overlayMode !== 'original' && labelAlias) {
+      const alpha = document.getElementById('overlay-alpha-slider')?.value || 0.5;
+      const sliceIdx = state.index;
+
+      // 构建叠加接口URL（使用选中的labelAlias）
+      imgSrc = `${API_BASE_URL}/overlay-slice/${patientId}/${niiAlias}?dimension=${dimName}&slice_idx=${sliceIdx}&alpha=${alpha}&label_alias=${labelAlias}`;
+
+      // 仅显示Label时，设置alpha为1.0
+      if (overlayMode === 'label-only') {
+          imgSrc = `${API_BASE_URL}/overlay-slice/${patientId}/${niiAlias}?dimension=${dimName}&slice_idx=${sliceIdx}&alpha=1.0&label_alias=${labelAlias}`;
+      }
+  }
+
+  // 更新切片信息文本
+  if (infoText) infoText.textContent = `切片: ${state.index + 1} / ${state.total}`;
+  if (totalText) totalText.textContent = state.total;
+
+  // 渲染面板内容
+  panel.innerHTML = `
+    <div class="flex flex-col h-full">
+      <!-- 主图像 -->
+      <div class="flex-grow flex items-center justify-center mb-3">
+        <img id="img-${viewType}" src="${imgSrc}"
+         alt="${viewType} slice ${state.index + 1}"
+         class="max-h-[500px] object-contain rounded shadow">
+      </div>
+      <!-- 可交互进度条（滑块） -->
+      <div class="w-full px-2 mb-3">
+        <input
+          type="range"
+          min="0"
+          max="${Math.max(0, state.total - 1)}"
+          value="${state.index}"
+          class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider"
+          id="slider-${viewType}"
+        >
+      </div>
+    </div>
+  `;
+
+  // 绑定滑块事件
+  const slider = panel.querySelector(`#slider-${viewType}`);
+  const imgElement = panel.querySelector(`#img-${viewType}`);
+
+  if (!slider || !imgElement) return;
+
+  const updateImageFromSlider = () => {
+    const newIndex = parseInt(slider.value, 10);
+    if (newIndex !== state.index && newIndex >= 0 && newIndex < state.total) {
+      state.index = newIndex;
+      const newImg = state.images[state.index];
+
+      // 构建新的图片URL
+      let newImgSrc = `${API_BASE_URL}/images/${patientId}/${newImg}`;
+
+      // 如果选择了Label且是叠加模式，使用叠加接口
+      if (overlayMode !== 'original' && labelAlias) {
+        const alpha = document.getElementById('overlay-alpha-slider')?.value || 0.5;
+        newImgSrc = `${API_BASE_URL}/overlay-slice/${patientId}/${niiAlias}?dimension=${dimName}&slice_idx=${newIndex}&alpha=${alpha}&label_alias=${labelAlias}`;
+
+        if (overlayMode === 'label-only') {
+            newImgSrc = `${API_BASE_URL}/overlay-slice/${patientId}/${niiAlias}?dimension=${dimName}&slice_idx=${newIndex}&alpha=1.0&label_alias=${labelAlias}`;
+        }
+      }
+
+      imgElement.src = newImgSrc;
+      // 更新切片信息
+      if (infoText) infoText.textContent = `切片: ${state.index + 1} / ${state.total}`;
+    }
+  };
+
+  slider.addEventListener('input', updateImageFromSlider);
+  slider.addEventListener('change', updateImageFromSlider);
+};
+
+// 修改resetAllViews函数，添加labelAlias重置
+const resetAllViews = () => {
+  ['axial', 'sagittal', 'coronal'].forEach(view => {
+    const panel = document.getElementById(`${view}-view`);
+    const infoText = document.getElementById(`${view}-info`);
+    const totalText = document.getElementById(`${view}-total`);
+    const slider = document.getElementById(`${view}-slider`);
+
+    if (panel) panel.innerHTML = `
+      <div class="flex-grow flex items-center justify-center mb-3">
+        <div class="text-center py-8 text-text-muted">未加载数据</div>
+      </div>
+      <!-- 进度条和信息 -->
+      <div class="flex flex-col space-y-2">
+          <div class="flex justify-between items-center text-sm text-text-muted">
+              <span>1</span>
+              <span id="${view}-info">切片: 0 / 0</span>
+              <span id="${view}-total">-</span>
+          </div>
+          <input type="range" id="${view}-slider" min="0" max="0" value="0"
+                 class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider" disabled>
+      </div>
+    `;
+
+    if (infoText) infoText.textContent = '切片: 0 / 0';
+    if (totalText) totalText.textContent = '-';
+    if (slider) {
+      slider.value = 0;
+      slider.max = 0;
+      slider.disabled = true;
+    }
+
+    viewStates[view] = {
+      images: [],
+      index: 0,
+      total: 0,
+      labelAlias: ''  // 添加Label别名
+    };
+  });
+};

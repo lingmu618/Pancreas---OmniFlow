@@ -1,0 +1,429 @@
+:root {
+  --page-bg: #f3f7fc;
+  --nav-bg: #ffffff;
+  --hero-start: #0b3f93;
+  --hero-end: #0b2f76;
+  --line: #d7e1f0;
+  --text-main: #0f172a;
+  --text-sub: #475569;
+  --brand: #2563eb;
+  --brand-2: #38bdf8;
+  --roadmap-deep: #001f3f;
+  --roadmap-sky: #7fbfff;
+  --roadmap-accent: #2ecc71;
+}
+* { box-sizing: border-box; }
+html, body {
+  width: 100%;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+body {
+  margin: 0;
+  background: var(--page-bg);
+  color: var(--text-main);
+  font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 19px;
+  line-height: 1.72;
+}
+.wrap { max-width: 1320px; margin: 0 auto; padding: 0 clamp(16px, 4vw, 32px); }
+.card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.04);
+  transition: transform 0.26s ease, box-shadow 0.26s ease, border-color 0.26s ease;
+}
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 28px rgba(15, 23, 42, 0.09);
+  border-color: #bfd3f4;
+}
+.chip {
+  border: 1px solid #cfe0ff;
+  background: #f5f9ff;
+  color: #1d4ed8;
+  border-radius: 999px;
+  font-size: 13px;
+  padding: 4px 10px;
+}
+.fade-up {
+  animation: fadeUp 0.45s ease both;
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.hero-bg {
+  background:
+    radial-gradient(circle at 88% 30%, rgba(56, 189, 248, 0.32), transparent 35%),
+    radial-gradient(circle at 80% 75%, rgba(30, 64, 175, 0.28), transparent 40%),
+    linear-gradient(120deg, var(--hero-start), var(--hero-end));
+  position: relative;
+  overflow: hidden;
+}
+.hero-bg::before {
+  content: "";
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.24), rgba(56, 189, 248, 0));
+  top: -120px;
+  right: -90px;
+  filter: blur(3px);
+  animation: floatA 9s ease-in-out infinite;
+}
+.hero-bg::after {
+  content: "";
+  position: absolute;
+  width: 300px;
+  height: 300px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.24), rgba(37, 99, 235, 0));
+  bottom: -80px;
+  left: -60px;
+  filter: blur(2px);
+  animation: floatB 11s ease-in-out infinite;
+}
+.monitor {
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: linear-gradient(180deg, #0b1227, #111d3d);
+  box-shadow: 0 22px 40px rgba(2, 6, 23, 0.35);
+  overflow: hidden;
+  transform-style: preserve-3d;
+  animation: floatCard 7s ease-in-out infinite;
+}
+.monitor-top {
+  height: 28px;
+  background: #0f172a;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 6px;
+}
+.monitor-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #475569;
+}
+.monitor-dot:nth-child(1) { background: #ef4444; }
+.monitor-dot:nth-child(2) { background: #eab308; }
+.monitor-dot:nth-child(3) { background: #22c55e; }
+.monitor-body {
+  padding: 10px;
+  line-height: normal;
+}
+.dash-grid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 768px) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-items: stretch;
+  }
+  .dash-viewer {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    min-height: 200px;
+  }
+  .dash-risk { grid-column: 2; grid-row: 1; }
+  .dash-multi { grid-column: 2; grid-row: 2; }
+  .dash-trend {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+.dash-panel {
+  border-radius: 10px;
+  border: 1px solid rgba(71, 85, 105, 0.45);
+  background: linear-gradient(165deg, #0f172a 0%, #0a0f1f 100%);
+  box-shadow: inset 0 1px 0 rgba(148, 163, 184, 0.06);
+  overflow: hidden;
+  position: relative;
+}
+.dash-panel-label {
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  color: #94a3b8;
+  font-weight: 600;
+}
+.risk-ring {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: conic-gradient(#38bdf8 calc(72 * 3.6deg), rgba(30, 58, 95, 0.9) 0);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.risk-ring-inner {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #0f172a;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+.bar-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.bar-fill {
+  width: 100%;
+  max-width: 36px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #a78bfa 0%, #6366f1 40%, #2563eb 100%);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+}
+.trend-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  min-height: 56px;
+}
+/* 胰枢全景 · 五层路线图 */
+.roadmap-intro {
+  text-align: center;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.roadmap-intro h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+  font-weight: 800;
+  color: var(--roadmap-deep);
+  letter-spacing: 0.02em;
+}
+.roadmap-intro .sub {
+  margin: 8px 0 0;
+  font-size: clamp(13px, 1.6vw, 15px);
+  color: #475569;
+  line-height: 1.5;
+  max-width: 52rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+.roadmap-stack { margin-top: 20px; }
+.roadmap-layer {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr;
+  align-items: stretch;
+}
+@media (min-width: 1024px) {
+  .roadmap-layer {
+    grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+.roadmap-label {
+  border-radius: 12px;
+  padding: 14px 12px;
+  background: linear-gradient(165deg, var(--roadmap-sky) 0%, #5cadf0 100%);
+  color: var(--roadmap-deep);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  box-shadow: 0 4px 14px rgba(0, 31, 63, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+@media (min-width: 1024px) {
+  .roadmap-label { text-align: left; min-height: 100%; }
+}
+.roadmap-label .num {
+  font-size: 11px;
+  font-weight: 800;
+  opacity: 0.85;
+  letter-spacing: 0.12em;
+  margin-bottom: 6px;
+}
+.roadmap-label .name {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.roadmap-label .tag {
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.9;
+  line-height: 1.35;
+}
+.roadmap-content {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+  padding: 16px 16px 18px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+}
+.roadmap-content--dark {
+  background: linear-gradient(165deg, var(--roadmap-deep) 0%, #0a2847 100%);
+  border-color: rgba(127, 191, 255, 0.25);
+  color: #e2e8f0;
+}
+.roadmap-content--dark .roadmap-muted { color: #94a3b8; }
+.roadmap-content--dark h4 { color: #f8fafc; }
+.roadmap-between {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0;
+  color: var(--roadmap-accent);
+  font-size: 1.1rem;
+  filter: drop-shadow(0 1px 2px rgba(46, 204, 113, 0.35));
+}
+.roadmap-grid2 {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 768px) {
+  .roadmap-grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.roadmap-module {
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  padding: 12px 14px;
+}
+.roadmap-content--dark .roadmap-module {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(148, 163, 184, 0.25);
+}
+.roadmap-module h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--roadmap-deep);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.roadmap-content--dark .roadmap-module h4 { color: #fff; }
+.roadmap-module p, .roadmap-lead {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #475569;
+}
+.roadmap-content--dark .roadmap-module p { color: #cbd5e1; }
+.roadmap-muted { font-size: 12px; color: #64748b; }
+.metric-pill {
+  display: inline-block;
+  margin-top: 8px;
+  margin-right: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--roadmap-deep);
+  background: rgba(46, 204, 113, 0.18);
+  border: 1px solid rgba(46, 204, 113, 0.55);
+}
+.roadmap-content--dark .metric-pill {
+  color: #ecfdf5;
+  background: rgba(46, 204, 113, 0.22);
+  border-color: rgba(46, 204, 113, 0.65);
+}
+.roadmap-flow {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 640px) {
+  .roadmap-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1100px) {
+  .roadmap-flow--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.roadmap-step-card {
+  border-radius: 10px;
+  border: 1px dashed #cbd5e1;
+  background: #fff;
+  padding: 12px;
+  font-size: 12px;
+  color: #475569;
+  position: relative;
+}
+.roadmap-step-card strong {
+  display: block;
+  font-size: 13px;
+  color: var(--roadmap-deep);
+  margin-bottom: 4px;
+}
+.fed-diagram {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+.fed-node {
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(127, 191, 255, 0.15);
+  border: 1px solid rgba(127, 191, 255, 0.35);
+  color: #e2e8f0;
+  font-weight: 700;
+}
+.fed-hub {
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(46, 204, 113, 0.2);
+  border: 1px solid var(--roadmap-accent);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+}
+.metric-num {
+  font-size: clamp(1.65rem, 5vw, 2.5rem);
+  line-height: 1.15;
+  font-weight: 800;
+  color: #1d4ed8;
+}
+.section-title {
+  font-size: clamp(1.75rem, 4vw, 2.45rem);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.cta-btn {
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+.cta-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 18px rgba(37, 99, 235, 0.25);
+}
+@keyframes shine {
+  to { transform: translateX(100%); }
+}
+@keyframes floatCard {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes floatA {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(-16px, 12px); }
+}
+@keyframes floatB {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(14px, -10px); }
+}

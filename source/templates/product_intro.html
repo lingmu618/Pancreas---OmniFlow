@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智析胰疾 | 产品介绍</title>
+    <script src="{{ url_for('static', filename='js/tailwind.min.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/product_intro.css') }}">
+</head>
+<body>
+    <!-- Top Nav -->
+    <header class="bg-white border-b border-slate-200">
+        <div class="wrap h-20 flex items-center justify-between">
+            <a href="{{ url_for('index') }}" class="flex items-center gap-2">
+                <img src="{{ url_for('team_logo') }}" alt="logo" class="w-8 h-8 rounded-md border border-slate-200 object-cover">
+                <div>
+                    <p class="text-sm font-bold text-slate-900 leading-tight">智析胰疾</p>
+                    <p class="text-xs text-slate-500 leading-tight">Pancreas OmniFlow</p>
+                </div>
+            </a>
+            <nav class="hidden md:flex items-center gap-8 text-base text-slate-700">
+                <a href="#overview" class="hover:text-blue-700">首页</a>
+                <a href="#capability" class="hover:text-blue-700">产品</a>
+                <a href="#evidence" class="hover:text-blue-700">临床证据</a>
+                <a href="#architecture" class="hover:text-blue-700">解决方案</a>
+                <a href="#scenes" class="hover:text-blue-700">服务支持</a>
+            </nav>
+            <div class="flex items-center gap-3">
+                <a href="{{ url_for('index') }}" class="cta-btn px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-base font-semibold">申请试用</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero -->
+    <section id="overview" class="hero-bg">
+        <div class="wrap py-12 md:py-16 lg:py-20 min-h-0 md:min-h-[68vh] grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center relative z-10">
+            <div class="text-white fade-up">
+                <h1 class="text-4xl sm:text-5xl lg:text-6xl font-bold leading-tight">智析胰疾<span class="text-cyan-300">™</span></h1>
+                <p class="mt-4 sm:mt-5 text-xl sm:text-2xl lg:text-3xl font-semibold text-blue-100 leading-snug">多模态AI驱动的胰腺疾病全周期智能诊疗系统</p>
+                <p class="mt-4 sm:mt-5 text-blue-50/95 leading-relaxed text-base sm:text-lg">
+                    基于医学影像、临床数据与人工智能融合，实现胰腺疾病的精准筛查、风险评估与辅助决策。
+                </p>
+                <div class="mt-6 flex flex-wrap gap-2">
+                    <span class="chip">医疗影像AI</span>
+                    <span class="chip">多中心临床验证</span>
+                    <span class="chip">全病种覆盖</span>
+                    <span class="chip">影像+临床+组学</span>
+                </div>
+                <div class="mt-7 flex flex-wrap gap-3">
+                    <a href="{{ url_for('index') }}" class="cta-btn px-7 py-3.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-900 text-lg font-semibold">申请试用</a>
+                    <a href="#evidence" class="cta-btn px-7 py-3.5 rounded-xl border border-white/45 hover:bg-white/10 text-white text-lg font-semibold">查看临床证据</a>
+                    <a href="#architecture" class="cta-btn px-7 py-3.5 rounded-xl border border-white/45 hover:bg-white/10 text-white text-lg font-semibold">技术白皮书</a>
+                </div>
+            </div>
+
+            <div class="fade-up">
+                <div class="monitor">
+                    <div class="monitor-top" aria-hidden="true">
+                        <span class="monitor-dot"></span>
+                        <span class="monitor-dot"></span>
+                        <span class="monitor-dot"></span>
+                    </div>
+                    <div class="monitor-body">
+                        <div class="dash-grid" role="img" aria-label="多模态阅片与控制台示意">
+                            <!-- 轴位阅片 -->
+                            <div class="dash-panel dash-viewer flex flex-col min-h-[160px] md:min-h-0 p-3">
+                                <p class="dash-panel-label mb-2">Axial · NIfTI · nnU-Net 分割</p>
+                                <div class="flex-1 flex items-center justify-center min-h-[120px]">
+                                    <svg viewBox="0 0 320 200" class="w-full max-h-[200px] h-auto" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                        <defs>
+                                            <linearGradient id="heroCt" x1="0%" y1="0%" x2="100%" y2="100%">
+                                                <stop offset="0%" stop-color="#1e293b"/>
+                                                <stop offset="100%" stop-color="#0f172a"/>
+                                            </linearGradient>
+                                            <radialGradient id="heroGlow" cx="50%" cy="50%" r="50%">
+                                                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35"/>
+                                                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+                                            </radialGradient>
+                                        </defs>
+                                        <rect width="320" height="200" rx="10" fill="url(#heroCt)" stroke="#334155"/>
+                                        <ellipse cx="158" cy="102" rx="88" ry="58" fill="#475569" opacity="0.28"/>
+                                        <ellipse cx="148" cy="96" rx="38" ry="26" fill="#64748b" opacity="0.4"/>
+                                        <path d="M 72 78 Q 148 48 236 76 Q 258 108 238 148 Q 178 182 108 158 Q 76 124 72 78 Z" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linejoin="round"/>
+                                        <circle cx="188" cy="92" r="6" fill="#fbbf24"/>
+                                        <circle cx="188" cy="92" r="14" fill="url(#heroGlow)"/>
+                                        <text x="200" y="96" fill="#e2e8f0" font-size="11" font-family="system-ui,sans-serif">病灶 ROIs</text>
+                                    </svg>
+                                </div>
+                            </div>
+                            <!-- 风险分层 -->
+                            <div class="dash-panel dash-risk p-3 flex flex-row items-center gap-3">
+                                <div class="risk-ring" aria-hidden="true">
+                                    <div class="risk-ring-inner">72%</div>
+                                </div>
+                                <div class="flex-1 min-w-0">
+                                    <p class="dash-panel-label">风险分层</p>
+                                    <p class="mt-1 text-lg font-bold text-white tracking-tight">中危</p>
+                                    <p class="text-xs text-slate-400 mt-0.5">综合影像 + 临床特征</p>
+                                    <div class="mt-2 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                                        <div class="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-400" style="width:72%"></div>
+                                    </div>
+                                    <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                                        <span>低</span><span>中</span><span>高</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- 多模态特征 -->
+                            <div class="dash-panel dash-multi p-3 flex flex-col">
+                                <p class="dash-panel-label mb-3">多模态特征融合</p>
+                                <div class="flex flex-1 items-end justify-center gap-3 md:gap-4 px-1" style="min-height:88px">
+                                    <div class="bar-col">
+                                        <div class="bar-fill" style="height:52%"></div>
+                                        <span class="text-[10px] text-slate-400 text-center leading-tight">影像<br/>encoder</span>
+                                    </div>
+                                    <div class="bar-col">
+                                        <div class="bar-fill" style="height:72%; background:linear-gradient(180deg,#38bdf8,#2563eb)"></div>
+                                        <span class="text-[10px] text-slate-400 text-center leading-tight">检验<br/>向量</span>
+                                    </div>
+                                    <div class="bar-col">
+                                        <div class="bar-fill" style="height:45%; background:linear-gradient(180deg,#a78bfa,#6366f1)"></div>
+                                        <span class="text-[10px] text-slate-400 text-center leading-tight">文本<br/>embedding</span>
+                                    </div>
+                                </div>
+                                <p class="text-[10px] text-center text-slate-500 mt-2 pt-2 border-t border-slate-700/60">特征对齐 · 跨模态注意力</p>
+                            </div>
+                            <!-- 疗程趋势 -->
+                            <div class="dash-panel dash-trend p-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                    <p class="dash-panel-label m-0">随访控制台 · 疗程趋势</p>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">演示数据</span>
+                                </div>
+                                <svg class="trend-svg" viewBox="0 0 480 72" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                                    <defs>
+                                        <linearGradient id="heroChart" x1="0%" y1="100%" x2="0%" y2="0%">
+                                            <stop offset="0%" stop-color="#1d4ed8" stop-opacity="0.45"/>
+                                            <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.15"/>
+                                        </linearGradient>
+                                        <linearGradient id="lineGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+                                            <stop offset="0%" stop-color="#38bdf8"/>
+                                            <stop offset="100%" stop-color="#60a5fa"/>
+                                        </linearGradient>
+                                    </defs>
+                                    <line x1="0" y1="62" x2="480" y2="62" stroke="#334155" stroke-width="1"/>
+                                    <path d="M 0 58 L 48 52 L 96 54 L 144 44 L 192 48 L 240 38 L 288 42 L 336 32 L 384 36 L 432 28 L 480 24 L 480 62 L 0 62 Z" fill="url(#heroChart)" opacity="0.85"/>
+                                    <path d="M 0 58 L 48 52 L 96 54 L 144 44 L 192 48 L 240 38 L 288 42 L 336 32 L 384 36 L 432 28 L 480 24" fill="none" stroke="url(#lineGlow)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <p class="mt-3 text-center text-blue-100/90 text-sm">示意图：三维阅片叠加分割与控制台指标（非临床实测截图）</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Product Summary -->
+    <section class="wrap py-10 md:py-12">
+        <div class="text-center fade-up">
+            <h2 class="section-title">产品概述</h2>
+            <p class="mt-4 text-slate-600 max-w-5xl mx-auto leading-8">
+                智析胰疾是一款基于深度学习的医疗器械软件（SaMD），适用于胰腺疾病的辅助诊断与评估，
+                产品覆盖胰腺炎、胰腺肿瘤、囊腺瘤性病变等多种病种，提供从筛查、诊断、治疗评估到预后随访的全流程智能支持。
+            </p>
+        </div>
+
+        <div class="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div class="card p-5 text-center">
+                <i class="fas fa-brain text-blue-600 text-2xl"></i>
+                <h3 class="mt-3 font-semibold text-xl">精准识别</h3>
+                <p class="mt-2 text-sm text-slate-600">病灶自动判读，精准识别病变边界与类型分析。</p>
+            </div>
+            <div class="card p-5 text-center">
+                <i class="fas fa-network-wired text-blue-600 text-2xl"></i>
+                <h3 class="mt-3 font-semibold text-xl">多模态融合</h3>
+                <p class="mt-2 text-sm text-slate-600">整合影像、临床、检验及基因组学数据。</p>
+            </div>
+            <div class="card p-5 text-center">
+                <i class="fas fa-user-md text-blue-600 text-2xl"></i>
+                <h3 class="mt-3 font-semibold text-xl">辅助决策</h3>
+                <p class="mt-2 text-sm text-slate-600">提供风险分层与个体化诊疗建议。</p>
+            </div>
+            <div class="card p-5 text-center">
+                <i class="fas fa-sitemap text-blue-600 text-2xl"></i>
+                <h3 class="mt-3 font-semibold text-xl">全流程管理</h3>
+                <p class="mt-2 text-sm text-slate-600">覆盖筛查、诊断、治疗后随访全过程。</p>
+            </div>
+            <div class="card p-5 text-center">
+                <i class="fas fa-shield-alt text-blue-600 text-2xl"></i>
+                <h3 class="mt-3 font-semibold text-xl">合规安全</h3>
+                <p class="mt-2 text-sm text-slate-600">符合医疗信息安全与数据隐私管理要求。</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Core Capability -->
+    <section id="capability" class="wrap pb-10 md:pb-12">
+        <div class="card p-5 md:p-7 fade-up">
+            <h2 class="section-title text-center">核心功能</h2>
+            <div class="mt-7 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                <article class="border border-slate-200 rounded-xl p-4">
+                    <h3 class="font-semibold text-lg text-blue-700">病灶检测与分割</h3>
+                    <ul class="mt-2 text-sm text-slate-600 list-disc pl-5 space-y-1">
+                        <li>自动检测胰腺及病灶位置</li>
+                        <li>精准分割病变边界</li>
+                        <li>支持多种胰腺病灶类型</li>
+                    </ul>
+                </article>
+                <article class="border border-slate-200 rounded-xl p-4">
+                    <h3 class="font-semibold text-lg text-blue-700">风险评估与分层</h3>
+                    <ul class="mt-2 text-sm text-slate-600 list-disc pl-5 space-y-1">
+                        <li>结合多模态特征评估</li>
+                        <li>重症风险分层与预警</li>
+                        <li>提供临床可解释依据</li>
+                    </ul>
+                </article>
+                <article class="border border-slate-200 rounded-xl p-4">
+                    <h3 class="font-semibold text-lg text-blue-700">分型与疗效评估</h3>
+                    <ul class="mt-2 text-sm text-slate-600 list-disc pl-5 space-y-1">
+                        <li>病种分型与阶段识别</li>
+                        <li>治疗响应趋势分析</li>
+                        <li>辅助长期随访管理</li>
+                    </ul>
+                </article>
+                <article class="border border-slate-200 rounded-xl p-4">
+                    <h3 class="font-semibold text-lg text-blue-700">智能报告生成</h3>
+                    <ul class="mt-2 text-sm text-slate-600 list-disc pl-5 space-y-1">
+                        <li>自动生成结构化报告</li>
+                        <li>治疗与预后建议输出</li>
+                        <li>支持医生编辑与留痕</li>
+                    </ul>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <!-- Evidence -->
+    <section id="evidence" class="wrap pb-10 md:pb-12">
+        <div class="card p-5 md:p-7 fade-up">
+            <h2 class="section-title text-center">临床证据</h2>
+            <div class="mt-7 grid grid-cols-2 md:grid-cols-5 gap-4">
+                <div class="border border-slate-200 rounded-xl p-4 text-center">
+                    <p class="text-slate-500 text-sm">多中心临床研究</p>
+                    <p class="mt-2 metric-num">10+</p>
+                    <p class="text-sm text-slate-500 mt-1">覆盖三甲医院</p>
+                </div>
+                <div class="border border-slate-200 rounded-xl p-4 text-center">
+                    <p class="text-slate-500 text-sm">研究病例数</p>
+                    <p class="mt-2 metric-num">3000+</p>
+                    <p class="text-sm text-slate-500 mt-1">真实世界数据</p>
+                </div>
+                <div class="border border-slate-200 rounded-xl p-4 text-center">
+                    <p class="text-slate-500 text-sm">诊断准确率</p>
+                    <p class="mt-2 metric-num">93.2%</p>
+                    <p class="text-sm text-slate-500 mt-1">95% CI 已验证</p>
+                </div>
+                <div class="border border-slate-200 rounded-xl p-4 text-center">
+                    <p class="text-slate-500 text-sm">AUC</p>
+                    <p class="mt-2 metric-num">0.96</p>
+                    <p class="text-sm text-slate-500 mt-1">胰腺恶性鉴别</p>
+                </div>
+                <div class="border border-slate-200 rounded-xl p-4 text-center">
+                    <p class="text-slate-500 text-sm">资质状态</p>
+                    <p class="mt-2 text-xl font-bold text-blue-700">医疗器械注册推进中</p>
+                    <p class="text-sm text-slate-500 mt-1">法规合规流程完善</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Architecture & Scenes：胰枢全景五层路线 -->
+    <section id="architecture" class="wrap pb-12 md:pb-14">
+        <div class="card p-5 md:p-7 lg:p-9 fade-up">
+            <div class="roadmap-intro">
+                <p class="text-xs font-bold tracking-widest text-blue-600 uppercase mb-2">Technical roadmap</p>
+                <h2 class="section-title">胰枢全景 · 技术架构</h2>
+                <p class="sub mt-3">
+                    <strong class="text-slate-800">Pancreas-OmniFlow</strong> — 胰腺全生命周期智能决策体系路线图。
+                    自上而下为数据底座 → 感知处理 → 建模融合 → 临床闭环 → 落地保障；层间为依赖与价值流向（示意图与路演口径一致时可替换为论文/注册表述）。
+                </p>
+            </div>
+
+            <div class="roadmap-stack">
+                <!-- L1 数据构建 -->
+                <div class="roadmap-layer">
+                    <div class="roadmap-label">
+                        <span class="num">LAYER 01</span>
+                        <span class="name">数据构建层</span>
+                        <span class="tag">医学底座</span>
+                    </div>
+                    <div class="roadmap-content">
+                        <p class="roadmap-lead font-semibold text-slate-800">多中心胰腺多模态数据矩阵 · 支撑训练与真实世界验证</p>
+                        <p class="roadmap-muted mt-2">整合病理金标准 PDAC、急性胰腺炎（AP）精细标注；临床文本与检验指标（如 CA19-9 等）全周期路径数据。</p>
+                        <span class="metric-pill">矩阵规模 38,137 例</span>
+                        <span class="metric-pill">相对公开集 ~16× 体量（路演口径）</span>
+                        <div class="mt-4 flex flex-wrap gap-2 text-xs text-slate-600">
+                            <span class="px-2 py-1 rounded-md bg-slate-100 border border-slate-200"><i class="fas fa-hospital text-slate-500 mr-1"></i>多中心协作（含华西等）</span>
+                            <span class="px-2 py-1 rounded-md bg-slate-100 border border-slate-200"><i class="fas fa-server text-slate-500 mr-1"></i>数据库与质控管线</span>
+                            <span class="px-2 py-1 rounded-md bg-slate-100 border border-slate-200"><i class="fas fa-vials text-slate-500 mr-1"></i>检验 / 病理 / 文本</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="roadmap-between" aria-hidden="true"><i class="fas fa-arrow-down"></i></div>
+
+                <!-- L2 感知与处理 -->
+                <div class="roadmap-layer">
+                    <div class="roadmap-label">
+                        <span class="num">LAYER 02</span>
+                        <span class="name">感知与处理层</span>
+                        <span class="tag">视觉大脑</span>
+                    </div>
+                    <div class="roadmap-content">
+                        <div class="roadmap-grid2">
+                            <div class="roadmap-module">
+                                <h4><i class="fas fa-eye text-blue-600"></i>混合感知架构</h4>
+                                <p><strong class="text-slate-700">CNN</strong>：胰腺边缘与细节表征；<strong class="text-slate-700">Swin-UNETR</strong>：建立长程依赖，理解解剖—病理关联。</p>
+                            </div>
+                            <div class="roadmap-module">
+                                <h4><i class="fas fa-draw-polygon text-emerald-600"></i>智能分割</h4>
+                                <p>高效自动病灶勾画，面向三维重建与剂量学/随访可比。</p>
+                                <span class="metric-pill">Dice &gt; 0.92</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="roadmap-between" aria-hidden="true"><i class="fas fa-arrow-down"></i></div>
+
+                <!-- L3 建模与融合 -->
+                <div class="roadmap-layer">
+                    <div class="roadmap-label">
+                        <span class="num">LAYER 03</span>
+                        <span class="name">建模与融合层</span>
+                        <span class="tag">智能中枢</span>
+                    </div>
+                    <div class="roadmap-content">
+                        <div class="roadmap-grid2">
+                            <div class="roadmap-module">
+                                <h4><i class="fas fa-wave-square text-indigo-600"></i>连续时间感知</h4>
+                                <p>跟踪病程演化轨迹（T1→T3），区分快速恶化与缓慢进展曲线，服务预后与随访策略。</p>
+                            </div>
+                            <div class="roadmap-module">
+                                <h4><i class="fas fa-layer-group text-violet-600"></i>CT-GLIP &amp; FuseMoE</h4>
+                                <p><strong>CT-GLIP</strong>：像素级细粒度对齐，缓解定位偏差与诊断错位；<strong>FuseMoE</strong>：专家混合决策，在模态缺失场景下保持稳健。</p>
+                                <span class="metric-pill">50% 模态缺失仍 ~85% 性能（路演口径）</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="roadmap-between" aria-hidden="true"><i class="fas fa-arrow-down"></i></div>
+
+                <!-- L4 临床功能 -->
+                <div class="roadmap-layer">
+                    <div class="roadmap-label">
+                        <span class="num">LAYER 04</span>
+                        <span class="name">临床功能层</span>
+                        <span class="tag">全流程闭环</span>
+                    </div>
+                    <div class="roadmap-content">
+                        <div class="roadmap-flow roadmap-flow--4">
+                            <div class="roadmap-step-card">
+                                <strong><i class="fas fa-globe-asia text-blue-600 mr-1"></i>全病种覆盖</strong>
+                                PDAC、神经内分泌肿瘤、囊性病变、急/慢性胰腺炎等。
+                            </div>
+                            <div class="roadmap-step-card">
+                                <strong><i class="fas fa-table-cells text-slate-600 mr-1"></i>TNM 分期</strong>
+                                结构化分期输出，衔接多学科路径。
+                            </div>
+                            <div class="roadmap-step-card">
+                                <strong><i class="fas fa-chart-line text-emerald-600 mr-1"></i>MCTSI &amp; 预后</strong>
+                                重症评分与趋势解读，对接随访控制台。
+                            </div>
+                            <div class="roadmap-step-card">
+                                <strong><i class="fas fa-file-medical text-cyan-600 mr-1"></i>智能报告</strong>
+                                结构化生成与编辑留痕。
+                                <span class="metric-pill mt-2 inline-block">15 min → 3 min</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="roadmap-between" aria-hidden="true"><i class="fas fa-arrow-down"></i></div>
+
+                <!-- L5 落地保障 -->
+                <div class="roadmap-layer">
+                    <div class="roadmap-label">
+                        <span class="num">LAYER 05</span>
+                        <span class="name">落地保障层</span>
+                        <span class="tag">安全合规</span>
+                    </div>
+                    <div class="roadmap-content roadmap-content--dark">
+                        <div class="roadmap-grid2">
+                            <div class="roadmap-module">
+                                <h4><i class="fas fa-network-wired text-sky-400"></i>联邦学习</h4>
+                                <p class="roadmap-muted">数据不出院，模型流动；多中心协同又不触碰原始敏感数据边界。</p>
+                                <div class="fed-diagram">
+                                    <span class="fed-node">医院 A</span>
+                                    <span class="fed-node">医院 B</span>
+                                    <span class="fed-node">医院 C</span>
+                                    <span class="fed-hub"><i class="fas fa-brain mr-1"></i>聚合模型</span>
+                                </div>
+                            </div>
+                            <div class="roadmap-module">
+                                <h4><i class="fas fa-globe-americas text-emerald-400"></i>多中心验证</h4>
+                                <p class="roadmap-muted">国内队列与国际外部验证并行，报告判别泛化。</p>
+                                <div class="mt-3 space-y-2 text-sm">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-slate-300">华西医院</span>
+                                        <span class="metric-pill m-0">AUC 0.93</span>
+                                        <span class="text-xs text-slate-400">高泛化</span>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-slate-300">国际 PanTS</span>
+                                        <span class="metric-pill m-0">AUC 0.92</span>
+                                        <span class="text-xs text-slate-400">全球泛化</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <p class="text-center text-xs text-slate-400 mt-8 max-w-2xl mx-auto">
+                工程实现侧可与 Flask 服务层、异步推理队列及院内部署形态对齐；metrics 与机构名称以课题/注册材料为准，页面为路演展示结构。
+            </p>
+        </div>
+
+        <div id="scenes" class="card p-5 md:p-7 mt-4 md:mt-6 fade-up">
+            <h2 class="text-2xl font-bold text-center md:text-left">应用场景</h2>
+            <div class="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="border border-slate-200 rounded-lg p-4 bg-white">
+                    <h3 class="font-semibold text-blue-700">医院场景</h3>
+                    <p class="text-sm text-slate-600 mt-1">辅助影像科与消化/肿瘤专科进行精准诊疗与多学科协作。</p>
+                </div>
+                <div class="border border-slate-200 rounded-lg p-4 bg-white">
+                    <h3 class="font-semibold text-blue-700">科研场景</h3>
+                    <p class="text-sm text-slate-600 mt-1">支持多中心临床研究、模型迭代验证与科研成果转化。</p>
+                </div>
+                <div class="border border-slate-200 rounded-lg p-4 bg-white">
+                    <h3 class="font-semibold text-blue-700">基层场景</h3>
+                    <p class="text-sm text-slate-600 mt-1">标准化早筛流程与风险分层提示，提升初诊识别能力。</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Bottom CTA -->
+    <section class="hero-bg mt-4">
+        <div class="wrap py-10 md:py-14 text-center text-white">
+            <h2 class="text-4xl font-bold">让AI赋能临床，助力精准医疗</h2>
+            <p class="mt-3 text-blue-100">智析胰疾为“诊疗一体化”提供可扩展、可验证、可落地的智能平台。</p>
+            <a href="{{ url_for('index') }}" class="cta-btn inline-flex mt-6 px-8 py-3.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-900 text-lg font-semibold">
+                <i class="fas fa-right-to-bracket mr-2"></i>进入系统
+            </a>
+        </div>
+    </section>
+</body>
+</html>

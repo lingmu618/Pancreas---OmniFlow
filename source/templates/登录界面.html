@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pancreas - OmniFlow | 登录 / 注册</title>
+    <script src="{{ url_for('static', filename='js/tailwind.min.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/tailwind.config.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome/css/all.min.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+    <script src="{{ url_for('static', filename='js/pages/adaptive-scale.js') }}"></script>
+    <script>
+        initAdaptiveScale({ minScale: 0.95 });
+    </script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'med-blue': '#1e40af',
+                        'med-blue-deep': '#050b1f',
+                        'life-green': '#2bd28f',
+                        'text-main': '#e2e8f0',
+                        'text-soft': '#94a3b8',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Montserrat', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'glass': '0 24px 70px rgba(13, 110, 253, 0.20), 0 8px 20px rgba(15, 23, 42, 0.15)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/login.css') }}">
+</head>
+
+<body class="antialiased">
+    <div class="fx-layer" aria-hidden="true">
+        <div class="mesh-overlay parallax" data-depth="6"></div>
+        <div class="scanline parallax" data-depth="10"></div>
+        <div class="pancreas-flow parallax" data-depth="12">
+            <svg viewBox="0 0 1440 900" preserveAspectRatio="none">
+                <path class="contour" d="M180 470
+                    C 260 380, 430 360, 590 430
+                    C 680 468, 760 474, 860 446
+                    C 960 420, 1050 428, 1140 486
+                    C 1200 525, 1230 585, 1185 628
+                    C 1115 694, 985 686, 874 636
+                    C 795 600, 710 586, 620 606
+                    C 500 632, 380 630, 286 580
+                    C 215 542, 175 516, 180 470 Z"/>
+                <path class="stream" d="M230 498 C 340 430, 480 430, 620 486 C 740 534, 870 538, 1008 500 C 1088 478, 1150 500, 1184 548" />
+                <path class="stream s2" d="M258 532 C 362 472, 500 474, 636 526 C 752 568, 872 572, 990 544 C 1070 524, 1132 540, 1165 578" />
+                <path class="stream s3" d="M295 562 C 398 514, 528 518, 654 560 C 764 598, 862 602, 954 586 C 1030 572, 1088 582, 1130 610" />
+            </svg>
+        </div>
+        <div class="orb orb-1 parallax" data-depth="14"></div>
+        <div class="orb orb-2 parallax" data-depth="24"></div>
+        <div class="orb orb-3 parallax" data-depth="18"></div>
+    </div>
+    <div class="min-h-screen relative z-10 flex items-center justify-center px-4 py-10">
+        <div class="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
+            <div class="relative px-2 lg:px-6 text-center lg:text-left parallax" data-depth="10">
+                <div class="brand-glow parallax" data-depth="22"></div>
+                <div class="brand-grid hidden lg:block parallax" data-depth="16"></div>
+                <a href="/product-intro" class="inline-flex items-center gap-3 rounded-full border border-blue-500/30 bg-slate-900/60 px-4 py-2 mb-6 hover:border-cyan-300/60 hover:bg-slate-900/75 transition-colors">
+                    <img src="{{ url_for('team_logo') }}" alt="Pancreas - OmniFlow Logo" class="w-7 h-7 rounded-md object-cover border border-cyan-300/40">
+                    <span class="text-sm text-slate-200 font-medium">Pancreas - OmniFlow</span>
+                </a>
+                <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight text-slate-100 leading-tight">
+                    Pancreas - OmniFlow
+                </h1>
+                <p class="mt-5 text-lg text-slate-300 leading-relaxed max-w-xl mx-auto lg:mx-0">
+                    面向临床的胰腺影像智能分析平台，提供稳定、安全、实时的医学数据协同能力。
+                </p>
+                <div class="mt-6 flex flex-wrap gap-3 justify-center lg:justify-start">
+                    <span class="px-4 py-2 rounded-full bg-blue-950/70 text-blue-200 border border-blue-500/30 text-sm font-medium">胰腺健康监测</span>
+                    <span class="px-4 py-2 rounded-full bg-emerald-950/50 text-emerald-300 border border-emerald-500/30 text-sm font-medium">全流式数据处理</span>
+                </div>
+                <div class="mt-7 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl mx-auto lg:mx-0">
+                    <div class="metric-chip rounded-xl px-4 py-3 text-left">
+                        <p class="text-xs text-slate-400">分析稳定性</p>
+                        <p class="text-lg font-bold text-slate-100">99.2%</p>
+                    </div>
+                    <div class="metric-chip rounded-xl px-4 py-3 text-left">
+                        <p class="text-xs text-slate-400">流式延迟</p>
+                        <p class="text-lg font-bold text-blue-300">&lt; 120ms</p>
+                    </div>
+                    <div class="metric-chip rounded-xl px-4 py-3 text-left">
+                        <p class="text-xs text-slate-400">临床标签</p>
+                        <p class="text-lg font-bold text-emerald-300">实时联动</p>
+                    </div>
+                </div>
+                <div class="showcase-panel max-w-2xl mx-auto lg:mx-0 text-left">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-sm font-semibold text-slate-200 tracking-wide">诊疗流程状态</h3>
+                        <span class="status-badge">ONLINE</span>
+                    </div>
+                    <div class="step-row">
+                        <div class="flex items-center">
+                            <span class="step-dot"></span>
+                            <span>影像接入与标准化</span>
+                        </div>
+                        <span class="text-cyan-300 text-xs">实时</span>
+                    </div>
+                    <div class="step-row">
+                        <div class="flex items-center">
+                            <span class="step-dot"></span>
+                            <span>病灶识别与自动分割</span>
+                        </div>
+                        <span class="text-blue-300 text-xs">进行中</span>
+                    </div>
+                    <div class="step-row">
+                        <div class="flex items-center">
+                            <span class="step-dot"></span>
+                            <span>AI 报告与风险评估</span>
+                        </div>
+                        <span class="text-emerald-300 text-xs">可用</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="w-full max-w-md mx-auto parallax" data-depth="8">
+                <div class="card-wrapper p-7 md:p-8">
+                    <div class="text-center mb-6">
+                        <a href="/product-intro" class="mx-auto mb-3 w-fit inline-flex items-center gap-3 px-4 py-2 rounded-full bg-slate-900/70 border border-blue-500/30 text-slate-200 font-semibold hover:border-cyan-300/60 hover:text-cyan-200 transition-colors">
+                            <img src="{{ url_for('team_logo') }}" alt="Pancreas - OmniFlow Logo" class="w-7 h-7 rounded-md object-cover border border-cyan-300/40">
+                            <span>Pancreas - OmniFlow</span>
+                        </a>
+                        <div class="text-2xl md:text-3xl font-bold text-slate-100 mb-1">欢迎登录</div>
+                        <p class="text-slate-400 text-sm">登录 Pancreas - OmniFlow，继续您的智能诊疗流程</p>
+                    </div>
+
+                    <div class="flex gap-4 mb-6">
+                        <button id="tab-login" class="tab-btn active text-base pb-2 w-full">登录</button>
+                        <button id="tab-register" class="tab-btn text-base pb-2 w-full">注册</button>
+                    </div>
+
+                    <div id="message-toast" class="message-toast mb-6 p-3 rounded-lg text-center text-sm hidden"></div>
+
+                    <form id="login-form" class="space-y-5">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-300 mb-2">
+                                <i class="fas fa-user mr-2 text-blue-700"></i>用户名
+                            </label>
+                            <input type="text" id="login-username" class="login-input w-full p-3.5 bg-slate-900/70 text-slate-100 border border-blue-900/70 rounded-xl focus:outline-none placeholder:text-slate-500" placeholder="请输入用户名">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-300 mb-2">
+                                <i class="fas fa-lock mr-2 text-blue-700"></i>密码
+                            </label>
+                            <div class="relative">
+                                <input type="password" id="login-password" class="login-input w-full p-3.5 bg-slate-900/70 text-slate-100 border border-blue-900/70 rounded-xl focus:outline-none pr-12 placeholder:text-slate-500" placeholder="请输入密码">
+                                <button type="button" id="toggle-pwd" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 transition-colors">
+                                    <i class="fas fa-eye-slash"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between">
+                            <label class="flex items-center gap-2 text-sm text-slate-400 cursor-pointer">
+                                <input type="checkbox" id="remember-me" class="w-4 h-4 rounded text-med-blue bg-white border-slate-300 focus:ring-med-blue">
+                                记住我
+                            </label>
+                            <a href="#" class="text-sm text-med-blue hover:text-med-blue-deep transition-colors">忘记密码？</a>
+                        </div>
+
+                        <button type="submit" id="login-btn" class="login-btn w-full py-3.5 text-white font-medium rounded-xl flex items-center justify-center">
+                            <i class="fas fa-sign-in-alt mr-2"></i> 登录系统
+                        </button>
+                    </form>
+
+                    <div class="mt-6 text-center text-xs text-slate-400">
+                        <p>© 2026 Pancreas - OmniFlow</p>
+                    </div>
+                </div>
+
+                <div id="register-card" class="card-wrapper p-7 md:p-8 hidden mt-4">
+                    <div class="text-center mb-6">
+                        <div class="text-2xl font-bold text-slate-100 mb-2">创建账户</div>
+                        <p class="text-slate-400 text-sm">注册后即可使用全部功能</p>
+                    </div>
+
+                    <div class="flex gap-4 mb-6">
+                        <button id="tab-login2" class="tab-btn text-base pb-2 w-full">登录</button>
+                        <button id="tab-register2" class="tab-btn active text-base pb-2 w-full">注册</button>
+                    </div>
+
+                    <form id="register-form" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-300 mb-2"><i class="fas fa-user mr-2 text-blue-500"></i>用户名</label>
+                            <input type="text" id="reg-username" class="login-input w-full p-3.5 bg-slate-900/70 text-slate-100 border border-blue-900/70 rounded-xl focus:outline-none placeholder:text-slate-500" placeholder="请设置用户名">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-300 mb-2"><i class="fas fa-key mr-2 text-blue-500"></i>登录密码</label>
+                            <input type="password" id="reg-password" class="login-input w-full p-3.5 bg-slate-900/70 text-slate-100 border border-blue-900/70 rounded-xl focus:outline-none placeholder:text-slate-500" placeholder="请设置登录密码">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-300 mb-2"><i class="fas fa-lock mr-2 text-blue-500"></i>确认密码</label>
+                            <input type="password" id="reg-repassword" class="login-input w-full p-3.5 bg-slate-900/70 text-slate-100 border border-blue-900/70 rounded-xl focus:outline-none placeholder:text-slate-500" placeholder="请再次输入密码">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-300 mb-2"><i class="fas fa-hospital-user mr-2 text-blue-500"></i>科室/身份</label>
+                            <input type="text" id="reg-department" class="login-input w-full p-3.5 bg-slate-900/70 text-slate-100 border border-blue-900/70 rounded-xl focus:outline-none placeholder:text-slate-500" placeholder="放射科 / 消化科 / 医生 / 管理员">
+                        </div>
+
+                        <button type="submit" id="register-btn" class="login-btn w-full py-3.5 text-white font-medium rounded-xl flex items-center justify-center mt-1">
+                            <i class="fas fa-user-plus mr-2"></i> 完成注册
+                        </button>
+                    </form>
+
+                    <div class="mt-6 text-center text-xs text-slate-400">
+                        <p>注册即同意使用条款与隐私政策</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/pages/login.js') }}"></script>
+</body>
+</html>

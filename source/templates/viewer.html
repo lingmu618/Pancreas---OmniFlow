@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pancreas - OmniFlow | 医学影像查看器</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages/viewer.css') }}">
+  <script src="{{ url_for('static', filename='js/pages/adaptive-scale.js') }}"></script>
+  <script>
+    initAdaptiveScale({ minScale: 0.94 });
+  </script>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="group">
+      <strong>视角</strong>
+      <button class="btn view-btn active" data-view="mosaic">MPR</button>
+      <button class="btn view-btn" data-view="axial">横断</button>
+      <button class="btn view-btn" data-view="coronal">冠状</button>
+      <button class="btn view-btn" data-view="sagittal">矢状</button>
+      <button class="btn view-btn" data-view="render">3D</button>
+    </div>
+
+    <div class="group">
+      <strong>调窗</strong>
+      <button class="btn ww-btn active" data-preset="abdomen">腹部</button>
+      <button class="btn ww-btn" data-preset="lung">肺部</button>
+      <button class="btn ww-btn" data-preset="bone">骨骼</button>
+      <button class="btn ww-btn" data-preset="brain">脑窗</button>
+    </div>
+
+    <div class="group range-wrap">
+      <label for="labelOpacity"><strong>标注透明度</strong></label>
+      <input id="labelOpacity" type="range" min="0" max="1" step="0.05" value="0.6" />
+      <span id="opacityVal">0.60</span>
+    </div>
+
+    <div class="meta">
+      患者ID：{{ patient_id }} | Case：{{ case_id }}
+    </div>
+  </div>
+
+  <div class="viewer">
+    <canvas id="gl"></canvas>
+  </div>
+
+  <script>
+    window.VIEWER_CONFIG = {
+      ctUrl: {{ ct_url|tojson }},
+      labelUrl: {{ label_url|tojson }},
+      ctFilename: {{ ct_filename|tojson }},
+      labelFilename: {{ label_filename|tojson }}
+    };
+  </script>
+  <script type="module" src="{{ url_for('static', filename='js/pages/viewer.js') }}"></script>
+</body>
+</html>

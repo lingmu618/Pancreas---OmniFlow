@@ -1,0 +1,29 @@
+.env
+*.env
+API.env
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual env
+.venv/
+venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+
+# Runtime/generated data
+uploads/
+user_data/
+report_cache.json
+patients.json
+users.json
+量化结果/*.csv
+
+# OS files
+.DS_Store
+Thumbs.db

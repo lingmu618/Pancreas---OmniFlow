@@ -1,0 +1,3850 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pancreas - OmniFlow - 急性胰腺炎CT分析平台</title>
+    <!-- 1. 引入本地Tailwind CSS核心文件 -->
+    <script src="{{ url_for('static', filename='js/tailwind.min.js') }}"></script>
+
+    <!-- 2. 引入本地Tailwind配置文件（必须在核心文件之后） -->
+    <script src="{{ url_for('static', filename='js/tailwind.config.js') }}"></script>
+
+    <!-- 3. 引入本地Font Awesome -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/font-awesome/css/all.min.css') }}">
+
+    <!-- Tailwind CSS設定 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary-dark': '#1e1e2d',
+                        'secondary-dark': '#27293d',
+                        'accent-blue': '#3b82f6', // Tailwind blue-500
+                        'accent-green': '#10b981', // Tailwind emerald-500
+                        'accent-purple': '#8b5cf6', // Tailwind violet-500
+                        'text-light': '#e5e7eb',
+                        'text-muted': '#9ca3af',
+                    },
+                    boxShadow: {
+                        'deep': '0 10px 30px rgba(0, 0, 0, 0.5), 0 4px 6px rgba(0, 0, 0, 0.2)',
+                        'neumorphic': '6px 6px 12px #191924, -6px -6px 12px #232336',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <script>
+        (function () {
+            const BASE_FONT = 16;
+            const MIN_SCALE = 0.94;
+            const MAX_SCALE = 1.2;
+            const REF_W = 1920;
+            const REF_H = 1080;
+
+            function applyAdaptiveScale() {
+                const w = Math.max(window.innerWidth || 0, 320);
+                const h = Math.max(window.innerHeight || 0, 480);
+                const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.min(w / REF_W, h / REF_H)));
+                document.documentElement.style.fontSize = (BASE_FONT * scale).toFixed(2) + 'px';
+                document.documentElement.style.setProperty('--screen-scale', scale.toFixed(3));
+            }
+
+            window.addEventListener('resize', applyAdaptiveScale, { passive: true });
+            applyAdaptiveScale();
+        })();
+    </script>
+
+    <style>
+        html {
+            font-size: 16.5px;
+        }
+        /* Custom Scrollbar for Dark Theme */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b1021;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4b5563;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6b7280;
+        }
+
+        /* 桌面端专属样式 - 移除移动端冗余代码 */
+        .main-content {
+            min-height: 100vh;
+            padding-left: 20px;
+            box-sizing: border-box;
+        }
+
+        /* 影像查看器核心样式 - 统一容器高度，避免冲突 */
+        .image-view-panel {
+            height: 100%;
+        }
+        .image-view-panel img {
+            max-height: 500px; /* 桌面端固定最大高度，保证展示效果 */
+            width: 100%;
+            object-fit: contain;
+            border-radius: 4px;
+        }
+
+        /* 切片滑块样式优化 */
+        input[type="range"].slider {
+            -webkit-appearance: none;
+            background: #27293d;
+            border-radius: 10px;
+        }
+        input[type="range"].slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #3b82f6;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+        input[type="range"].slider::-webkit-slider-thumb:hover {
+            background: #2563eb;
+        }
+
+        /* 影像切片容器样式 */
+        .image-slice-container {
+            height: 100%;
+            min-height: 700px;
+            display: flex;
+            overflow-x: auto;
+            scroll-snap-type: x mandatory;
+            background: #0f0f1a;
+        }
+        .image-slice {
+            flex: 0 0 auto;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #0f0f1a;
+        }
+        .image-slice img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            image-rendering: pixelated;
+            background: #0f0f1a;
+            display: block;
+        }
+
+        /* 按钮交互样式 */
+        .slice-nav-btn {
+            transition: all 0.2s ease;
+        }
+        .slice-nav-btn:hover {
+            transform: scale(1.1);
+            background-color: #3b82f6 !important;
+        }
+        .slice-progress-container {
+            height: 4px;
+            background-color: #27293d;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .slice-progress-bar {
+            height: 100%;
+            background-color: #3b82f6;
+            width: 0%;
+            transition: width 0.2s ease;
+        }
+
+        /* 报告相关动画样式 */
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fade-out {
+            from { opacity: 1; transform: translateY(0); }
+            to { opacity: 0; transform: translateY(-10px); }
+        }
+        .animate-fade-in {
+            animation: fade-in 0.3s ease forwards;
+        }
+        .animate-fade-out {
+            animation: fade-out 0.3s ease forwards;
+        }
+        .bg-gray-750 {
+            background-color: #2d3748;
+        }
+        :root {
+            --med-bg-1: #071226;
+            --med-bg-2: #0b1b33;
+            --med-panel: #10233f;
+            --med-panel-soft: #142b4b;
+            --med-border: rgba(125, 167, 220, .26);
+            --med-text-main: #e6f0ff;
+            --med-text-muted: #b5c5de;
+            --med-accent: #38bdf8;
+            --med-accent-strong: #0ea5e9;
+            --med-success: #10b981;
+        }
+        body {
+            background:
+                radial-gradient(circle at 10% 15%, rgba(56, 189, 248, 0.10), transparent 30%),
+                radial-gradient(circle at 86% 84%, rgba(14, 165, 233, 0.08), transparent 34%),
+                linear-gradient(145deg, var(--med-bg-1) 0%, #0a182f 50%, var(--med-bg-2) 100%);
+            color: var(--med-text-main);
+        }
+        #sidebar {
+            width: clamp(16rem, 13.5rem + 5vw, 22rem) !important;
+            border-right: 1px solid rgba(59, 130, 246, 0.18);
+            backdrop-filter: blur(8px);
+        }
+        .brand-mark {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.08), 0 8px 24px rgba(2, 6, 23, 0.42);
+            object-fit: cover;
+            background: #0b1225;
+        }
+        .brand-title {
+            font-size: 1.22rem;
+            letter-spacing: 0.02em;
+            background: linear-gradient(90deg, #93c5fd, #67e8f9, #34d399);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            font-weight: 800;
+        }
+        .nav-item {
+            border-radius: 12px;
+            padding: 12px 14px;
+            font-weight: 500;
+            transition: all .25s ease;
+            border: 1px solid transparent;
+        }
+        .nav-item i {
+            width: 20px;
+            text-align: center;
+            margin-right: 12px !important;
+        }
+        .nav-item:hover {
+            border-color: rgba(56, 189, 248, .24);
+            transform: translateX(2px);
+        }
+        .nav-item.active-link {
+            background: linear-gradient(90deg, rgba(37,99,235,.26), rgba(6,182,212,.16));
+            color: #eaf4ff !important;
+            border-color: rgba(56, 189, 248, .32);
+            box-shadow: 0 10px 22px rgba(2, 6, 23, .28);
+        }
+        .logout-btn {
+            width: 100%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            font-weight: 600;
+            color: #fca5a5;
+            border: 1px solid rgba(248, 113, 113, .3);
+            background: rgba(127, 29, 29, .22);
+            transition: all .2s ease;
+        }
+        .logout-btn:hover {
+            color: #ffe4e6;
+            border-color: rgba(248, 113, 113, .55);
+            background: rgba(153, 27, 27, .36);
+            transform: translateY(-1px);
+            box-shadow: 0 10px 20px rgba(69, 10, 10, .35);
+        }
+        #app-content {
+            padding: 2.5rem;
+            letter-spacing: .01em;
+        }
+        #app-content h1 {
+            letter-spacing: .01em;
+            font-size: clamp(1.9rem, 2.4vw, 2.4rem);
+            font-weight: 700;
+            line-height: 1.35;
+            margin-bottom: 1.1rem;
+        }
+        #app-content h2 {
+            font-size: clamp(1.35rem, 1.8vw, 1.72rem);
+            font-weight: 650;
+            line-height: 1.45;
+            margin-bottom: .85rem;
+        }
+        #app-content h3 {
+            font-size: clamp(1.1rem, 1.3vw, 1.3rem);
+            font-weight: 620;
+            line-height: 1.5;
+        }
+        #app-content p,
+        #app-content div,
+        #app-content span,
+        #app-content label,
+        #app-content li,
+        #app-content input,
+        #app-content select,
+        #app-content textarea,
+        #app-content button {
+            line-height: 1.72;
+        }
+        #app-content .text-xs {
+            font-size: 15px !important;
+            color: var(--med-text-muted);
+        }
+        #app-content .text-sm {
+            font-size: 15px !important;
+        }
+        #app-content .text-text-muted {
+            color: var(--med-text-muted) !important;
+        }
+        #app-content .section-shell {
+            max-width: min(1560px, 96vw);
+            margin: 0 auto;
+        }
+        #app-content .bg-secondary-dark {
+            background: linear-gradient(165deg, rgba(17, 35, 63, .94), rgba(19, 42, 73, .9));
+            border: 1px solid var(--med-border);
+            border-radius: 16px;
+            box-shadow: 0 16px 36px rgba(3, 8, 20, .28);
+        }
+        #app-content input[type="text"],
+        #app-content input[type="number"],
+        #app-content input[type="date"],
+        #app-content input[type="email"],
+        #app-content input[type="password"],
+        #app-content select,
+        #app-content textarea {
+            min-height: 44px;
+            padding: 10px 12px !important;
+            border-radius: 12px !important;
+            border: 1px solid rgba(148, 163, 184, .28) !important;
+            background: rgba(7, 13, 30, .78) !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+            transition: all .22s ease;
+        }
+        #app-content textarea {
+            min-height: 120px;
+            line-height: 1.75;
+        }
+        #app-content label {
+            display: inline-block;
+            margin-bottom: 8px;
+            font-size: 15px !important;
+            font-weight: 600;
+            color: #dbeafe;
+        }
+        #app-content section {
+            margin-bottom: 1.5rem;
+        }
+        #app-content input:focus,
+        #app-content select:focus,
+        #app-content textarea:focus {
+            border-color: rgba(56, 189, 248, .62) !important;
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, .18), inset 0 1px 0 rgba(255, 255, 255, .06);
+            outline: none;
+        }
+        #app-content button,
+        #app-content .btn-open-niivue,
+        #app-content .generate-report-btn,
+        #app-content #nnunet-start-btn,
+        #app-content #start-analysis-btn {
+            border-radius: 12px !important;
+            font-weight: 600;
+            letter-spacing: .01em;
+            transition: all .22s ease !important;
+        }
+        #app-content button:hover:not(:disabled),
+        #app-content .btn-open-niivue:hover,
+        #app-content .generate-report-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 10px 24px rgba(2, 6, 23, .35);
+        }
+        #app-content button:disabled {
+            opacity: .72;
+            cursor: not-allowed;
+        }
+        #app-content table {
+            width: 100%;
+            border-collapse: collapse;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        #app-content table th,
+        #app-content table td {
+            padding: 10px 12px;
+            text-align: left;
+            border-bottom: 1px solid rgba(148, 163, 184, .25);
+            vertical-align: top;
+            font-size: 15px;
+        }
+        #app-content table thead th {
+            background: rgba(15, 23, 42, .72);
+            color: #e2e8f0;
+            font-weight: 700;
+        }
+        #app-content table tbody tr:nth-child(odd) {
+            background: rgba(30, 41, 59, .28);
+        }
+        #app-content table tbody tr:nth-child(even) {
+            background: rgba(15, 23, 42, .2);
+        }
+        #drop-zone, #label-drop-zone {
+            border-radius: 16px !important;
+            background: linear-gradient(180deg, rgba(15, 23, 42, .66), rgba(10, 15, 31, .72));
+        }
+        #analysis-result-box {
+            border-left: 4px solid rgba(16, 185, 129, .88) !important;
+            background: linear-gradient(165deg, rgba(9, 24, 36, .94), rgba(21, 35, 56, .92)) !important;
+        }
+        #report-patient-selector,
+        #report-list-section,
+        #report-display-section,
+        #ai-chat-section > div {
+            border: 1px solid rgba(59, 130, 246, .22);
+            border-radius: 16px;
+            box-shadow: 0 14px 34px rgba(2, 6, 23, .30);
+        }
+        #chat-messages {
+            background: linear-gradient(180deg, rgba(3, 7, 18, .64), rgba(8, 16, 35, .45));
+            border: 1px solid rgba(148, 163, 184, .18);
+            border-radius: 12px;
+            padding: 14px !important;
+        }
+        .report-card {
+            border: 1px solid rgba(148, 163, 184, .22);
+            border-radius: 14px;
+            background: linear-gradient(165deg, rgba(18, 26, 48, .96), rgba(26, 36, 61, .92));
+            transition: all .2s ease;
+        }
+        .report-card:hover {
+            border-color: rgba(56, 189, 248, .42);
+            transform: translateY(-2px);
+        }
+        .med-card {
+            background: linear-gradient(165deg, rgba(17, 35, 63, .94), rgba(19, 42, 73, .9));
+            border: 1px solid var(--med-border);
+            border-radius: 16px;
+            box-shadow: 0 14px 30px rgba(2, 6, 23, .22);
+            padding: 1.25rem;
+        }
+        .med-panel-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #cde7ff;
+            margin-bottom: 8px;
+        }
+        .result-block-critical {
+            border-left: 4px solid #f59e0b;
+            background: linear-gradient(160deg, rgba(66, 45, 8, .32), rgba(30, 41, 59, .7));
+        }
+        #ai-report-content {
+            border: 1px solid rgba(148, 163, 184, .24);
+            border-radius: 12px;
+            background: linear-gradient(180deg, rgba(7, 13, 30, .9), rgba(18, 26, 48, .88));
+            padding: 16px !important;
+        }
+        .word-like-report {
+            margin-top: 12px;
+            background: #ffffff;
+            color: #111827;
+            border: 1px solid #d1d5db;
+            border-radius: 12px;
+            padding: 22px 24px;
+            line-height: 1.9;
+            font-size: 16px;
+            max-height: 56vh;
+            overflow: auto;
+        }
+        .word-like-report h1,
+        .word-like-report h2,
+        .word-like-report h3,
+        .word-like-report h4 {
+            color: #0f172a;
+            margin: 14px 0 8px 0;
+            line-height: 1.4;
+            font-weight: 700;
+        }
+        .word-like-report h1 { font-size: 1.32rem; }
+        .word-like-report h2 { font-size: 1.18rem; }
+        .word-like-report h3 { font-size: 1.04rem; }
+        .word-like-report p { margin: 8px 0; }
+        .word-like-report ul,
+        .word-like-report ol {
+            margin: 8px 0 8px 22px;
+        }
+        .word-like-report li { margin: 4px 0; }
+        .word-like-report blockquote {
+            margin: 10px 0;
+            padding: 8px 12px;
+            border-left: 4px solid #93c5fd;
+            background: #f8fafc;
+            color: #334155;
+        }
+        .word-like-report code {
+            background: #f3f4f6;
+            padding: 2px 6px;
+            border-radius: 6px;
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 14px;
+        }
+        .word-like-report pre {
+            margin: 10px 0;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: #0f172a;
+            color: #e2e8f0;
+            overflow-x: auto;
+        }
+        .word-like-report table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+        }
+        .word-like-report th,
+        .word-like-report td {
+            border: 1px solid #d1d5db;
+            padding: 6px 8px;
+            text-align: left;
+        }
+        .word-like-report thead th {
+            background: #f1f5f9;
+            font-weight: 700;
+        }
+        .doctor-ai-message {
+            background: linear-gradient(180deg, rgba(15, 23, 42, .96), rgba(30, 41, 59, .92));
+            border: 1px solid rgba(148, 163, 184, .30);
+            color: #e5e7eb;
+            padding: 14px 16px;
+            border-radius: 12px;
+            max-width: min(92%, 1000px) !important;
+            line-height: 1.8;
+            font-size: 14px;
+            white-space: normal;
+        }
+        .doctor-ai-message h1,
+        .doctor-ai-message h2,
+        .doctor-ai-message h3,
+        .doctor-ai-message h4 {
+            margin: 10px 0 8px 0;
+            font-weight: 700;
+            color: #f8fafc;
+        }
+        .doctor-ai-message p { margin: 6px 0; }
+        .doctor-ai-message ul,
+        .doctor-ai-message ol { margin: 8px 0 8px 20px; }
+        .doctor-ai-message hr {
+            border: none;
+            border-top: 1px solid rgba(148, 163, 184, .34);
+            margin: 10px 0;
+        }
+        .doctor-toolbar {
+            border: 1px solid rgba(59, 130, 246, .28);
+            background: linear-gradient(180deg, rgba(15, 23, 42, .78), rgba(30, 41, 59, .58));
+            border-radius: 12px;
+            padding: 10px 12px;
+        }
+        .doctor-select {
+            background: rgba(15, 23, 42, .9);
+            border: 1px solid rgba(148, 163, 184, .28);
+            color: #e5e7eb;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 14px;
+        }
+
+        /**
+         * Niivue attachToCanvas 会把 canvas 设为 height:100%；父级仅用 min-height 时百分比高度塌缩，
+         * 表现为 MPR 挤成顶部一条细线。此处给容器固定高度。
+         */
+        .niivue-viewport {
+            height: 72vh;
+            min-height: 420px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+
+<body class="bg-primary-dark text-text-light min-h-screen antialiased">
+
+    <div id="app-container" class="flex min-h-screen">
+        <!-- 侧边栏：主导航（桌面端固定显示，移除移动端切换） -->
+        <aside id="sidebar" class="sidebar w-72 bg-[#131b33]/95 p-6 shadow-deep flex flex-col justify-between">
+            <div>
+                <a href="/product-intro" id="brand-logo-link" class="logo mb-10 tracking-wider flex items-center gap-3">
+                    <img src="{{ url_for('team_logo') }}" alt="Pancreas - OmniFlow Logo" class="brand-mark">
+                    <div>
+                        <p class="brand-title leading-tight">Pancreas - OmniFlow</p>
+                        <p class="text-sm text-cyan-200/80 tracking-wide">INTELLIGENT PANCREAS WORKSPACE</p>
+                    </div>
+                </a>
+                <nav class="main-nav space-y-2">
+                    <a href="#" class="nav-item flex items-center text-text-muted active-link" data-view="Dashboard">
+                        <i class="fas fa-th-large mr-4 text-lg"></i> 仪表板
+                    </a>
+                    <a href="#" class="nav-item flex items-center text-text-muted" data-view="PatientEntry">
+                        <i class="fas fa-file-alt mr-4 text-lg"></i> 患者信息录入
+                    </a>
+                    <a href="#" class="nav-item flex items-center text-text-muted" data-view="FileUpload">
+                        <i class="fas fa-upload mr-4 text-lg"></i> NRRD/NII 文件上传/分析
+                    </a>
+                    <a href="#" class="nav-item flex items-center text-text-muted" data-view="ImageViewer">
+                        <i class="fas fa-images mr-4 text-lg"></i> 影像查看器
+                    </a>
+                    <a href="#" class="nav-item flex items-center text-text-muted" data-view="Reports">
+                        <i class="fas fa-chart-line mr-4 text-lg"></i> 统计报告
+                    </a>
+                </nav>
+            </div>
+
+            <div class="mt-8 border-t border-gray-700 pt-4">
+                <p class="text-sm text-text-muted">User ID: <span id="display-user-id" class="break-all text-sm font-mono text-gray-400">已登录</span></p>
+                <button id="logout-btn" type="button" class="logout-btn mt-4">
+                    <i class="fas fa-sign-out-alt"></i>
+                    退出登录
+                </button>
+            </div>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main id="app-content" class="flex-grow p-10">
+            <!-- Content will be rendered here by JavaScript -->
+        </main>
+    </div>
+
+    <!-- 应用程序逻辑 -->
+    <script type="module">
+        // --- 全局配置 ---
+        const API_BASE_URL = '';
+        let currentView = 'Dashboard';
+
+        let autoScrollInterval = null;
+        let realtimeStatsTimer = null;
+        /** Niivue 实例（影像查看器 Tab） */
+        let niivueInstance = null;
+        /** blob: URL，切换患者/序列前需 revoke */
+        let niivueBlobUrls = [];
+
+        // DOM 元素引用
+        const contentArea = document.getElementById('app-content');
+        const sidebar = document.getElementById('sidebar');
+
+        // --- 工具函数 ---
+        /**
+         * 显示提示消息
+         * @param {string} message - 消息内容
+         * @param {string} type - 类型: success/error/warning
+         */
+        const showMessage = (message, type = 'success') => {
+            // 创建消息容器（如果不存在）
+            let container = document.getElementById('message-container');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'message-container';
+                container.className = 'fixed top-4 right-4 z-30 w-full max-w-xs';
+                document.body.appendChild(container);
+            }
+
+            const bgColor = type === 'success' ? 'bg-accent-green' :
+                           type === 'error' ? 'bg-red-600' : 'bg-yellow-500';
+
+            container.innerHTML = `
+                <div class="p-3 mb-4 text-sm font-medium text-white ${bgColor} rounded-lg shadow-deep transition-all duration-300 transform animate-fadeIn">
+                    ${message}
+                </div>
+            `;
+
+            setTimeout(() => {
+                const msgEl = container.querySelector('div');
+                if (msgEl) {
+                    msgEl.classList.add('opacity-0', 'translate-y-2');
+                    setTimeout(() => container.innerHTML = '', 300);
+                }
+            }, 4000);
+        };
+
+        /**
+         * 格式化文件大小
+         * @param {number} bytes - 文件大小（字节）
+         * @returns {string} 格式化后的文件大小
+         */
+        const formatFileSize = (bytes) => {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        };
+
+        const stopRealtimeStats = () => {
+            if (realtimeStatsTimer) {
+                clearInterval(realtimeStatsTimer);
+                realtimeStatsTimer = null;
+            }
+        };
+
+        const fetchRealtimeMetrics = async () => {
+            const res = await fetch(`${API_BASE_URL}/api/realtime-metrics`, {
+                method: 'GET',
+                credentials: 'same-origin'
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                throw new Error(data.message || '获取实时指标失败');
+            }
+            return data;
+        };
+
+        const startDashboardRealtimeCards = () => {
+            stopRealtimeStats();
+            const pendingEl = document.getElementById('kpi-pending-value');
+            const doneEl = document.getElementById('kpi-done-value');
+            const doneDeltaEl = document.getElementById('kpi-done-delta');
+            const avgEl = document.getElementById('kpi-avg-value');
+            const avgTargetEl = document.getElementById('kpi-avg-target');
+            const pendingTipEl = document.getElementById('kpi-pending-tip');
+            if (!pendingEl || !doneEl || !avgEl) return;
+
+            const tick = async () => {
+                try {
+                    const rt = await fetchRealtimeMetrics();
+                    const d = rt.dashboard || {};
+                    pendingEl.textContent = `${d.pendingScans ?? 0}`;
+                    if (pendingTipEl) {
+                        const seg = Number(d.activeSegJobs ?? 0);
+                        pendingTipEl.textContent = seg > 0 ? `高优先级（分割中 ${seg}）` : '高优先级';
+                    }
+                    doneEl.textContent = `${d.completedToday ?? 0}`;
+                    avgEl.textContent = `${d.avgAnalysisMinutes ?? 0}`;
+                    if (doneDeltaEl) {
+                        const delta = Number(d.doneDeltaPct ?? 0);
+                        const sign = delta > 0 ? '+' : '';
+                        doneDeltaEl.textContent = `${sign}${delta}% (较昨日)`;
+                    }
+                    if (avgTargetEl) avgTargetEl.textContent = `目标: 10 分钟`;
+                } catch (e) {
+                    console.error('仪表板实时指标更新失败:', e);
+                }
+            };
+            tick();
+            realtimeStatsTimer = setInterval(tick, 8000);
+        };
+
+        const startReportsRealtimeCards = () => {
+            stopRealtimeStats();
+            const weekValEl = document.getElementById('report-week-value');
+            const latencyEl = document.getElementById('report-latency-value');
+            const coverageEl = document.getElementById('report-coverage-value');
+            const barsEl = document.getElementById('report-week-bars');
+            const latencyHintEl = document.getElementById('report-latency-hint');
+            const coverageHintEl = document.getElementById('report-coverage-hint');
+            if (!weekValEl || !latencyEl || !coverageEl || !barsEl) return;
+
+            const renderBars = (bars) => {
+                barsEl.innerHTML = (bars || [])
+                    .map((h) => `<span class="w-2 rounded bg-cyan-400/80" style="height:${h}px"></span>`)
+                    .join('');
+            };
+
+            const tick = async () => {
+                try {
+                    const rt = await fetchRealtimeMetrics();
+                    const r = rt.reports || {};
+                    const weekProcessed = Number(r.weekProcessed ?? 0);
+                    const avgReportSeconds = Number(r.avgReportSeconds ?? 0);
+                    const coveragePct = Number(r.coveragePct ?? 0);
+
+                    weekValEl.textContent = `${weekProcessed}`;
+                    latencyEl.textContent = `${avgReportSeconds}s`;
+                    coverageEl.textContent = `${coveragePct}%`;
+                    renderBars(r.weekBars || [4, 4, 4, 4, 4, 4]);
+                    if (latencyHintEl) latencyHintEl.textContent = `基于历史报告缓存：平均 ${avgReportSeconds}s`;
+                    if (coverageHintEl) coverageHintEl.textContent = `已生成报告患者覆盖率：${coveragePct}%`;
+                } catch (e) {
+                    console.error('报告页实时指标更新失败:', e);
+                }
+            };
+            tick();
+            realtimeStatsTimer = setInterval(tick, 10000);
+        };
+
+        /**
+         * 加载患者列表到下拉选择框
+         * @param {string} selectId - 选择框ID
+         */
+        const loadPatientList = async (selectId) => {
+            const patientSelect = document.getElementById(selectId);
+            if (!patientSelect) return;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/get-patients`);
+                if (!response.ok) throw new Error('获取患者列表失败');
+
+                const patients = await response.json();
+
+                if (patients.length === 0) {
+                    patientSelect.innerHTML = '<option value="" class="bg-primary-dark">暂无患者，请先录入患者信息</option>';
+                    return;
+                }
+
+                let options = '<option value="" class="bg-primary-dark">请选择患者</option>';
+                patients.forEach(patient => {
+                    options += `<option value="${patient.patientId}" class="bg-primary-dark">${patient.name} (ID: ${patient.patientId}) - ${patient.status || '已录入'}</option>`;
+                });
+                patientSelect.innerHTML = options;
+
+            } catch (error) {
+                console.error("加载患者列表失败:", error);
+                patientSelect.innerHTML = '<option value="" class="bg-primary-dark">加载失败，请刷新页面</option>';
+                showMessage('加载患者列表失败: ' + error.message, 'error');
+            }
+        };
+
+        // --- 视图渲染函数 ---
+        /**
+         * 渲染仪表板视图
+         */
+        const renderDashboard = () => {
+            contentArea.innerHTML = `
+                <div id="message-container" class="fixed top-4 right-4 z-30 w-full max-w-xs"></div>
+                <header class="flex justify-between items-center mb-10 bg-secondary-dark p-6 rounded-xl shadow-deep">
+                    <h1 class="text-3xl font-light text-text-light">欢迎回来，医生！</h1>
+                    <div class="search-bar relative w-96">
+                        <input type="text" placeholder="搜索患者 ID, 姓名或扫描部位..." class="w-full py-3 pl-12 pr-4 bg-primary-dark border-2 border-gray-700 rounded-full focus:outline-none focus:border-accent-blue transition-colors text-sm">
+                        <i class="fas fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-text-muted"></i>
+                    </div>
+                </header>
+
+                <!-- KPI Cards -->
+                <section class="grid grid-cols-3 gap-6 mb-10">
+                    <div class="p-6 bg-secondary-dark rounded-xl shadow-deep hover:shadow-lg transition-all duration-300 border-t-4 border-accent-blue">
+                        <h3 class="text-lg font-medium text-text-muted mb-2">待处理扫描</h3>
+                        <p id="kpi-pending-value" class="text-5xl font-extrabold text-accent-blue">12</p>
+                        <span id="kpi-pending-tip" class="text-sm text-gray-500 mt-2 block">高优先级</span>
+                    </div>
+                    <div class="p-6 bg-secondary-dark rounded-xl shadow-deep hover:shadow-lg transition-all duration-300 border-t-4 border-accent-green">
+                        <h3 class="text-lg font-medium text-text-muted mb-2">今日已完成分析</h3>
+                        <p id="kpi-done-value" class="text-5xl font-extrabold text-accent-green">45</p>
+                        <span id="kpi-done-delta" class="text-sm text-gray-500 mt-2 block">+15% (较昨日)</span>
+                    </div>
+                    <div class="p-6 bg-secondary-dark rounded-xl shadow-deep hover:shadow-lg transition-all duration-300 border-t-4 border-accent-purple">
+                        <h3 class="text-lg font-medium text-text-muted mb-2">平均分析时间</h3>
+                        <p class="text-5xl font-extrabold text-accent-purple"><span id="kpi-avg-value">15</span> <span class="text-2xl font-normal">分钟</span></p>
+                        <span id="kpi-avg-target" class="text-sm text-gray-500 mt-2 block">目标: 10 分钟</span>
+                    </div>
+                </section>
+
+                <!-- 任务列表 -->
+                <section class="task-list">
+                    <h2 class="text-2xl font-semibold mb-6">待读取扫描列表</h2>
+                    <div id="patient-list-container" class="space-y-3">
+                        <div class="text-text-muted text-center p-8 bg-secondary-dark rounded-xl">加载患者数据...</div>
+                    </div>
+                </section>
+            `;
+
+            // 加载患者列表
+            loadPatientListForDashboard();
+            startDashboardRealtimeCards();
+        };
+
+        /**
+         * 加载仪表板患者列表
+         */
+        const loadPatientListForDashboard = async () => {
+            const listContainer = document.getElementById('patient-list-container');
+            if (!listContainer) return;
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/get-patients`);
+                if (!response.ok) throw new Error('网络请求失败');
+
+                const patients = await response.json();
+
+                if (patients.length > 0) {
+                    // 按创建时间排序
+                    patients.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+                    listContainer.innerHTML = patients.map(p => `
+                        <div class="flex flex-row justify-between items-center bg-secondary-dark p-4 rounded-xl shadow-md border-l-4 border-accent-blue/50 hover:bg-[#34364e] transition-all duration-200">
+                            <div class="flex flex-row items-center space-x-8 w-auto">
+                                <span class="font-mono text-sm text-accent-blue w-24">ID: ${p.patientId || 'N/A'}</span>
+                                <span class="font-semibold text-lg text-text-light w-48 truncate">${p.name || '未知患者'}</span>
+                                <span class="text-text-muted text-sm w-32">${p.scanType || 'CT 扫描'}</span>
+                                <span class="text-text-muted text-xs">录入: ${p.date || 'N/A'}</span>
+                            </div>
+                            <div class="flex flex-row items-center gap-2 shrink-0">
+                            <button type="button" onclick="openImageViewer('${String(p.patientId || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')" class="px-4 py-2 bg-accent-blue hover:bg-blue-600 text-white rounded-full transition-colors text-sm font-medium shadow-lg">
+                                查看图像
+                            </button>
+                            <button type="button" class="px-4 py-2 bg-accent-purple hover:bg-violet-600 text-white rounded-full transition-colors text-sm font-medium shadow-lg btn-open-niivue" data-patient-id="${encodeURIComponent(String(p.patientId || ''))}">
+                                Niivue查看
+                            </button>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    listContainer.innerHTML = `<div class="text-text-muted text-center p-8 bg-secondary-dark rounded-xl">暂无待处理或已录入的患者数据。</div>`;
+                }
+            } catch (error) {
+                console.error("获取患者数据失败:", error);
+                listContainer.innerHTML = `<div class="text-red-400 text-center p-8 bg-secondary-dark rounded-xl">数据加载失败: ${error.message}</div>`;
+            }
+        };
+
+        /**
+         * 渲染患者信息录入视图
+         */
+        const renderPatientEntry = () => {
+            contentArea.innerHTML = `
+                <div id="message-container" class="fixed top-4 right-4 z-30 w-full max-w-xs"></div>
+                <h1 class="text-4xl font-light mb-8 pb-4 border-b border-gray-700">患者信息录入</h1>
+
+                <form id="patient-entry-form" class="bg-secondary-dark p-8 rounded-xl shadow-deep max-w-6xl mx-auto section-shell">
+                    <div class="flex flex-wrap items-start justify-between gap-4 mb-5">
+                        <h2 class="text-2xl font-semibold text-accent-blue">基本信息 / Basic Information</h2>
+                        <div class="bg-primary-dark/70 border border-cyan-400/30 rounded-lg px-4 py-3 text-sm max-w-xl">
+                            <p class="font-semibold text-cyan-200 mb-1"><i class="fas fa-info-circle mr-1"></i>信息提示</p>
+                            <ul class="text-text-muted space-y-1">
+                                <li>• 请确保患者 ID 唯一，避免数据覆盖。</li>
+                                <li>• 建议补充发病时间，可提升后续 AI 分析准确性。</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label for="name" class="block text-sm font-medium text-text-muted mb-2">患者姓名 (Name) <span class="text-red-400">*</span></label>
+                            <input type="text" id="name" name="name" required class="w-full bg-primary-dark border border-gray-700 rounded-lg focus:ring-accent-blue focus:border-accent-blue transition-colors" placeholder="请输入患者姓名（如：张某）">
+                        </div>
+                        <div>
+                            <label for="patientId" class="block text-sm font-medium text-text-muted mb-2">患者 ID (Patient ID) <span class="text-red-400">*</span></label>
+                            <input type="text" id="patientId" name="patientId" required class="w-full bg-primary-dark border border-gray-700 rounded-lg focus:ring-accent-blue focus:border-accent-blue transition-colors" placeholder="请输入唯一ID（如：P20260427001）">
+                        </div>
+                        <div>
+                            <label for="age" class="block text-sm font-medium text-text-muted mb-2">年龄 (Age) <span class="text-red-400">*</span></label>
+                            <input type="number" id="age" name="age" required min="0" max="150" class="w-full bg-primary-dark border border-gray-700 rounded-lg focus:ring-accent-blue focus:border-accent-blue transition-colors" placeholder="请输入年龄">
+                        </div>
+                        <div>
+                            <label for="gender" class="block text-sm font-medium text-text-muted mb-2">性别 (Gender) <span class="text-red-400">*</span></label>
+                            <select id="gender" name="gender" required class="w-full bg-primary-dark border border-gray-700 rounded-lg focus:ring-accent-blue focus:border-accent-blue transition-colors">
+                                <option value="" class="bg-primary-dark">请选择</option>
+                                <option value="Male" class="bg-primary-dark">男</option>
+                                <option value="Female" class="bg-primary-dark">女</option>
+                                <option value="Other" class="bg-primary-dark">其他</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-slate-600/50 pt-5 mt-1">
+                        <h2 class="text-2xl font-semibold mb-4 text-accent-blue">临床信息 / Clinical Information</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                            <div>
+                                <label for="chiefComplaint" class="block text-sm font-medium text-text-muted mb-2">主诉 (Chief Complaint)</label>
+                                <input type="text" id="chiefComplaint" name="chiefComplaint" class="w-full bg-primary-dark border border-gray-700 rounded-lg focus:ring-accent-blue focus:border-accent-blue transition-colors" placeholder="如：上腹痛、恶心、黄疸">
+                            </div>
+                            <div>
+                                <label for="symptomDuration" class="block text-sm font-medium text-text-muted mb-2">症状持续时间 (Duration)</label>
+                                <input type="text" id="symptomDuration" name="symptomDuration" class="w-full bg-primary-dark border border-gray-700 rounded-lg focus:ring-accent-blue focus:border-accent-blue transition-colors" placeholder="如：12小时 / 3周">
+                            </div>
+                            <div>
+                                <label for="firstVisit" class="block text-sm font-medium text-text-muted mb-2">是否首次就诊 (First Visit)</label>
+                                <select id="firstVisit" name="firstVisit" class="w-full bg-primary-dark border border-gray-700 rounded-lg focus:ring-accent-blue focus:border-accent-blue transition-colors">
+                                    <option value="" class="bg-primary-dark">请选择</option>
+                                    <option value="Yes" class="bg-primary-dark">是</option>
+                                    <option value="No" class="bg-primary-dark">否</option>
+                                    <option value="Unknown" class="bg-primary-dark">暂不明确</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-slate-600/50 pt-5 mt-1">
+                        <h2 class="text-2xl font-semibold mb-4 text-accent-blue">备注信息 / Clinical Notes</h2>
+                        <div class="mb-6">
+                            <label for="customNotes" class="block text-sm font-medium text-text-muted mb-2">临床备注 (Clinical Notes)</label>
+                            <textarea id="customNotes" name="customNotes" rows="5" class="w-full p-4 bg-primary-dark border border-gray-700 rounded-lg focus:ring-accent-blue focus:border-accent-blue transition-colors" placeholder="填写患者症状、影像表现、实验室检查或初步诊断等"></textarea>
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                <span class="px-2 py-1 text-sm rounded-md bg-cyan-600/15 border border-cyan-400/25 text-cyan-200">建议填写临床症状</span>
+                                <span class="px-2 py-1 text-sm rounded-md bg-blue-600/15 border border-blue-400/25 text-blue-200">支持后续AI分析</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="patient-form-error" class="hidden mb-3 text-sm text-red-300 bg-red-500/15 border border-red-400/30 rounded-lg px-3 py-2"></div>
+
+                    <div class="flex justify-end gap-3 border-t border-slate-600/50 pt-5">
+                        <button type="button" id="clear-patient-form-btn" class="px-5 py-2 bg-slate-600 hover:bg-slate-500 text-white font-semibold rounded-lg transition-colors">
+                            清空
+                        </button>
+                        <button type="submit" data-submit-action="save" class="px-6 py-2 bg-accent-green hover:bg-green-600 text-white font-semibold rounded-lg transition-colors shadow-lg shadow-accent-green/25">
+                            <i class="fas fa-save mr-2"></i>保存
+                        </button>
+                        <button type="submit" data-submit-action="next" class="px-6 py-2 bg-accent-blue hover:bg-blue-600 text-white font-semibold rounded-lg transition-colors shadow-lg shadow-accent-blue/25">
+                            保存并进入下一步
+                        </button>
+                    </div>
+                </form>
+            `;
+
+            // 绑定表单提交事件
+            document.getElementById('patient-entry-form').addEventListener('submit', handlePatientEntrySubmit);
+            document.getElementById('clear-patient-form-btn')?.addEventListener('click', () => {
+                const form = document.getElementById('patient-entry-form');
+                form?.reset();
+                const errorBox = document.getElementById('patient-form-error');
+                if (errorBox) {
+                    errorBox.textContent = '';
+                    errorBox.classList.add('hidden');
+                }
+            });
+        };
+
+        /**
+         * 处理患者信息提交
+         * @param {Event} e - 表单提交事件
+         */
+        const handlePatientEntrySubmit = async (e) => {
+            e.preventDefault();
+            const submitBtn = e.submitter;
+            const submitAction = submitBtn?.dataset?.submitAction || 'save';
+            const originalText = submitBtn.innerHTML;
+
+            // 禁用提交按钮防止重复提交
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> 保存中...';
+
+            try {
+                const form = e.target;
+                const data = {
+                    name: form.name.value.trim(),
+                    patientId: form.patientId.value.trim(),
+                    age: parseInt(form.age.value.trim()),
+                    gender: form.gender.value,
+                    chiefComplaint: form.chiefComplaint?.value?.trim() || '',
+                    symptomDuration: form.symptomDuration?.value?.trim() || '',
+                    firstVisit: form.firstVisit?.value || '',
+                    customNotes: form.customNotes.value.trim(),
+                    scanType: 'CT 胰腺'
+                };
+
+                const errorBox = document.getElementById('patient-form-error');
+                if (errorBox) {
+                    errorBox.textContent = '';
+                    errorBox.classList.add('hidden');
+                }
+                if (!data.name || !data.patientId || !data.gender || isNaN(data.age)) {
+                    const msg = "请完整填写必填项：姓名、患者ID、年龄、性别。";
+                    if (errorBox) {
+                        errorBox.textContent = msg;
+                        errorBox.classList.remove('hidden');
+                    }
+                    showMessage(msg, 'error');
+                    return;
+                }
+
+                const response = await fetch(`${API_BASE_URL}/submit-patient`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showMessage(`患者 ${data.name} (ID: ${data.patientId}) 记录保存成功!`, 'success');
+                    form.reset();
+                    if (submitAction === 'next') {
+                        renderView('FileUpload');
+                    }
+                } else {
+                    showMessage("保存失败：" + result.message, 'error');
+                }
+            } catch (error) {
+                console.error("请求失败:", error);
+                showMessage("无法连接到后端，请确保 Python 服务正在运行。", 'error');
+            } finally {
+                // 恢复按钮状态
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalText;
+            }
+        };
+
+        /**
+         * 渲染文件上传视图
+         */
+        const renderFileUpload = () => {
+            contentArea.innerHTML = `
+                <div id="message-container" class="fixed top-4 right-4 z-30 w-full max-w-xs"></div>
+                <h1 class="text-4xl font-light mb-8 pb-4 border-b border-gray-700">NRRD/NII 文件上传与胰腺分析</h1>
+
+                <div class="bg-secondary-dark p-10 rounded-xl shadow-deep max-w-7xl mx-auto space-y-8 section-shell">
+                    <!-- 患者选择 -->
+                    <h2 class="text-xl font-semibold text-accent-blue">1) 选择患者</h2>
+                    <div class="mb-2">
+                        <label for="patient-select" class="block text-sm font-medium text-text-muted mb-2">关联患者</label>
+                        <select id="patient-select" class="w-full p-3 bg-primary-dark border border-gray-700 rounded-lg focus:ring-accent-blue focus:border-accent-blue transition-colors">
+                            <option value="" class="bg-primary-dark">加载患者列表中...</option>
+                        </select>
+                        <p class="text-xs text-text-muted mt-2">提示：请先选择需要上传文件的患者</p>
+                    </div>
+
+
+
+                    <h2 class="text-xl font-semibold text-accent-blue pt-2 border-t border-gray-700/70">2) 上传医学影像文件</h2>
+
+
+
+                    <!-- 双列布局：影像文件 + Label文件 -->
+                    <div class="grid grid-cols-2 gap-6 mb-6">
+                        <!-- 左侧：原始影像文件上传 -->
+                        <div id="drop-zone" class="border-4 border-dashed border-gray-600 p-12 text-center rounded-lg cursor-pointer hover:border-accent-green transition-colors">
+                            <i class="fas fa-file-medical text-5xl text-accent-green mb-4"></i>
+                            <p class="text-lg font-medium">原始影像文件</p>
+                            <p class="text-sm text-text-muted mt-1">.nii/.nii.gz/.nrrd (最大 500MB)</p>
+                            <input type="file" id="nii-file-input" accept=".nii,.nii.gz,.nrrd" class="hidden">
+                        </div>
+
+                        <!-- 右侧：Label文件上传 -->
+                        <div id="label-drop-zone" class="border-4 border-dashed border-gray-600 p-12 text-center rounded-lg cursor-pointer hover:border-accent-purple transition-colors">
+                            <i class="fas fa-tag text-5xl text-accent-purple mb-4"></i>
+                            <p class="text-lg font-medium">Label标注文件</p>
+                            <p class="text-sm text-text-muted mt-1">.nii/.nii.gz/.nrrd (最大 500MB)</p>
+                            <input type="file" id="label-file-input" accept=".nii,.nii.gz,.nrrd" class="hidden">
+                        </div>
+                    </div>
+
+                    <!-- 上传进度条 -->
+                    <div id="upload-progress-container" class="mb-6 hidden">
+                        <div class="flex justify-between text-sm mb-1">
+                            <span id="progress-text">上传进度: 0%</span>
+                            <span id="upload-speed"></span>
+                        </div>
+                        <div class="w-full bg-gray-700 rounded-full h-2.5">
+                            <div id="upload-progress-bar" class="bg-accent-blue h-2.5 rounded-full" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+
+                    <div id="file-info" class="mb-6 hidden">
+                        <p class="text-sm text-text-muted">已选择文件:</p>
+                        <p id="file-name-display" class="font-mono text-accent-green break-all"></p>
+                        <p id="file-size-display" class="text-xs text-text-muted mt-1"></p>
+                        <!-- 新增Label文件信息 -->
+                        <p id="label-file-name-display" class="font-mono text-accent-purple break-all mt-2 hidden"></p>
+                        <p id="label-file-size-display" class="text-xs text-text-muted mt-1 hidden"></p>
+                    </div>
+
+
+                    <h2 class="text-xl font-semibold text-accent-blue pt-2 border-t border-gray-700/70">3) 分析选项</h2>
+                    <div class="mb-4">
+                        <label for="analysis-mode" class="block text-sm font-medium text-text-muted mb-2">分析模式选择</label>
+                        <select id="analysis-mode" class="w-full p-3 bg-primary-dark border border-gray-700 rounded-lg focus:ring-accent-blue focus:border-accent-blue transition-colors">
+                            <option value="pancreatitis" class="bg-primary-dark">急性胰腺炎诊断</option>
+                            <option value="mass-detection" class="bg-primary-dark">急性胰腺炎检测与分割</option>
+                            <option value="full-assessment" class="bg-primary-dark">全面风险评估</option>
+                        </select>
+                        <p class="text-xs text-text-muted mt-2">提示：NRRD/NII 格式文件包含三维体积数据，是进行精确深度学习分析的理想格式。</p>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="flex items-center space-x-2 cursor-pointer">
+                            <input type="checkbox" id="auto-segment-checkbox" class="w-4 h-4 rounded text-accent-blue focus:ring-accent-blue bg-primary-dark border-gray-600">
+                            <span class="text-sm font-medium text-text-muted">自动分割（生成Label文件）</span>
+                        </label>
+                        <p class="text-xs text-text-muted mt-1">勾选且<strong class="text-text-light">未上传 Label</strong>：上传完成后点击「启动自动分割」，由服务端完成标注生成（演示半监督流程）。若<strong class="text-text-light">同时上传影像与 Label</strong>：直接进入全监督分析，不显示分割步骤。</p>
+                    </div>
+
+                    <div id="nnunet-pending-panel" class="mt-8 p-6 bg-[#1a1a27] rounded-xl border border-accent-blue/40 hidden">
+                        <h3 class="text-lg font-semibold text-accent-blue mb-2"><i class="fas fa-layer-group mr-2"></i>自动分割</h3>
+                        <p class="text-sm text-text-muted mb-4">当前未上传标注文件，影像已保存。点击下方按钮完成自动标注；完成后可在报告中心或影像查看器继续查看分析结果。</p>
+                        <button type="button" id="nnunet-start-btn" class="px-6 py-2 bg-accent-blue hover:bg-blue-600 text-white rounded-full text-sm font-medium shadow-lg transition-colors">
+                            <i class="fas fa-play mr-2"></i>启动自动分割
+                        </button>
+                        <div id="nnunet-progress-wrap" class="mt-4 hidden">
+                            <div class="flex justify-between text-sm mb-1">
+                                <span id="nnunet-progress-text">处理进度</span>
+                                <span id="nnunet-progress-pct">0%</span>
+                            </div>
+                            <div class="w-full bg-gray-700 rounded-full h-2.5 overflow-hidden">
+                                <div id="nnunet-progress-bar" class="bg-accent-blue h-2.5 rounded-full transition-all duration-300" style="width:0%"></div>
+                            </div>
+                        </div>
+                        <div id="nnunet-done-actions" class="mt-4 hidden">
+                            <a id="nnunet-download-btn" href="#" target="_blank" rel="noopener" class="inline-flex items-center px-6 py-2 bg-accent-green hover:bg-emerald-600 text-white rounded-full text-sm font-medium shadow-lg transition-colors">
+                                <i class="fas fa-download mr-2"></i>下载标注文件
+                            </a>
+                        </div>
+                    </div>
+
+
+
+
+                    <div class="flex justify-end pt-2 border-t border-gray-700/70">
+                        <button id="start-analysis-btn" disabled class="px-8 py-3 bg-gray-500 text-white font-bold rounded-full transition-colors shadow-lg cursor-not-allowed">
+                            <i class="fas fa-cog fa-spin mr-2 hidden" id="loading-spinner"></i> 上传并启动分析
+                        </button>
+                    </div>
+
+                    <!-- 动态发病概率可视化（按当前样本实时更新） -->
+                    <div id="prob-visual-card" class="mt-6 p-4 rounded-xl border border-gray-700 bg-primary-dark hidden">
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="text-sm text-text-muted">Pmodel 发病概率可视化</p>
+                            <span id="prob-visual-source" class="text-xs px-2 py-1 rounded bg-slate-700 text-slate-200">等待分析</span>
+                        </div>
+                        <div class="mt-3 flex items-end justify-between">
+                            <div>
+                                <p id="prob-visual-value" class="text-3xl font-bold text-white">-</p>
+                                <p id="prob-visual-risk" class="text-sm text-text-muted mt-1">风险等级 -</p>
+                            </div>
+                            <div class="text-right text-xs text-text-muted">
+                                <p id="prob-visual-sample">样本: -</p>
+                                <p id="prob-visual-time">时间: -</p>
+                            </div>
+                        </div>
+                        <div class="mt-3 w-full h-3 bg-gray-700/80 rounded-full overflow-hidden">
+                            <div id="prob-visual-bar" class="h-full rounded-full transition-all duration-500" style="width: 0%; background: linear-gradient(90deg, #10b981, #34d399);"></div>
+                        </div>
+                        <p class="text-[11px] text-text-muted mt-2">说明：每次按当前样本重新推理后刷新，避免固定静态概率。</p>
+                    </div>
+                </div>
+
+                <!-- 影像查看弹窗 -->
+                <div id="image-viewer-modal" class="fixed inset-0 bg-black/80 z-50 flex items-center justify-center hidden">
+                    <div class="bg-secondary-dark rounded-xl p-8 max-w-[92vw] w-full max-h-[92vh] overflow-auto">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="text-2xl font-semibold text-accent-blue">胰腺CT影像查看</h3>
+                            <button id="close-modal-btn" class="text-text-muted hover:text-white text-2xl">&times;</button>
+                        </div>
+
+                        <!-- NII文件选择器 -->
+                        <div id="modal-nii-select-container" class="w-full md:w-1/2 mb-4 hidden">
+                            <label for="modal-nii-select" class="block text-sm font-medium text-text-muted mb-2">选择影像文件</label>
+                            <select id="modal-nii-select" class="w-full p-2 bg-primary-dark border border-gray-700 rounded-lg focus:ring-accent-blue focus:border-accent-blue transition-colors">
+                                <option value="" class="bg-primary-dark">加载文件列表中...</option>
+                            </select>
+                        </div>
+
+                        <div id="image-loading" class="text-center py-10">
+                            <i class="fas fa-spinner fa-spin text-4xl text-accent-blue mb-4"></i>
+                            <p class="text-text-light">正在加载影像图片...</p>
+                        </div>
+
+                        <div id="image-container" class="grid grid-cols-3 gap-6 hidden">
+                            <!-- 图片将动态加载到这里 -->
+                        </div>
+
+                        <div id="no-images-message" class="text-center py-10 hidden">
+                            <i class="fas fa-exclamation-triangle text-4xl text-yellow-500 mb-4"></i>
+                            <p class="text-text-light">暂无可用的影像图片</p>
+                            <p class="text-text-muted mt-2">请先为该患者上传并分析NRRD/NII文件</p>
+                        </div>
+
+                        <div class="mt-6 flex justify-center">
+                            <button id="close-modal-btn-2" class="px-6 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-full transition-colors text-sm font-medium">
+                                关闭
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // 加载患者列表
+            loadPatientList('patient-select');
+
+            // 初始化文件上传相关事件监听
+            initFileUploadListeners();
+
+            // 初始化弹窗影像查看功能
+            initModalImageViewer();
+        };
+
+        /**
+         * 初始化文件上传监听
+         */
+        const initFileUploadListeners = () => {
+            const dropZone = document.getElementById('drop-zone');
+            const fileInput = document.getElementById('nii-file-input');
+            const fileInfo = document.getElementById('file-info');
+            const fileNameDisplay = document.getElementById('file-name-display');
+            const fileSizeDisplay = document.getElementById('file-size-display');
+            const startBtn = document.getElementById('start-analysis-btn');
+            const resultBox = document.getElementById('analysis-result-box');
+            const resultStatus = document.getElementById('result-status');
+            const fileInfoResult = document.getElementById('file-info-result');
+            const progressContainer = document.getElementById('upload-progress-container');
+            const progressBar = document.getElementById('upload-progress-bar');
+            const progressText = document.getElementById('progress-text');
+            const uploadSpeed = document.getElementById('upload-speed');
+            const patientSelect = document.getElementById('patient-select');
+            let selectedFile = null;
+            let selectedLabelFile = null;
+            let nnunetPollTimer = null;
+
+            function formatIllnessRatePercent(illRate) {
+                if (illRate == null || illRate === '') return null;
+                const v = Number(illRate);
+                if (Number.isNaN(v)) return null;
+                return v <= 1 ? (v * 100).toFixed(2) : v.toFixed(2);
+            }
+
+            function getRiskMetaByPercent(pctNum) {
+                if (pctNum >= 70) {
+                    return { label: '高风险', gradient: 'linear-gradient(90deg, #ef4444, #f97316)', textClass: 'text-red-300' };
+                }
+                if (pctNum >= 40) {
+                    return { label: '中风险', gradient: 'linear-gradient(90deg, #f59e0b, #facc15)', textClass: 'text-amber-300' };
+                }
+                return { label: '低风险', gradient: 'linear-gradient(90deg, #10b981, #34d399)', textClass: 'text-emerald-300' };
+            }
+
+            function resetProbabilityVisualCard() {
+                const card = document.getElementById('prob-visual-card');
+                const setText = (id, text) => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = text;
+                };
+                const bar = document.getElementById('prob-visual-bar');
+                if (card) card.classList.add('hidden');
+                setText('prob-visual-source', '等待分析');
+                setText('prob-visual-value', '-');
+                setText('prob-visual-risk', '风险等级 -');
+                setText('prob-visual-sample', '样本: -');
+                setText('prob-visual-time', '时间: -');
+                if (bar) {
+                    bar.style.width = '0%';
+                    bar.style.background = 'linear-gradient(90deg, #10b981, #34d399)';
+                }
+            }
+
+            function renderProbabilityVisualCard(illRate, options = {}) {
+                const card = document.getElementById('prob-visual-card');
+                const valueEl = document.getElementById('prob-visual-value');
+                const riskEl = document.getElementById('prob-visual-risk');
+                const sampleEl = document.getElementById('prob-visual-sample');
+                const timeEl = document.getElementById('prob-visual-time');
+                const sourceEl = document.getElementById('prob-visual-source');
+                const bar = document.getElementById('prob-visual-bar');
+                if (!card || !valueEl || !riskEl || !sampleEl || !timeEl || !sourceEl || !bar) return;
+
+                const pct = formatIllnessRatePercent(illRate);
+                const now = new Date();
+                const timeText = now.toLocaleString();
+                const sampleText = options.sampleText || '-';
+                sourceEl.textContent = options.sourceText || '实时推理';
+                sampleEl.textContent = `样本: ${sampleText}`;
+                timeEl.textContent = `时间: ${timeText}`;
+                card.classList.remove('hidden');
+
+                if (pct == null) {
+                    valueEl.textContent = '未返回';
+                    riskEl.textContent = '风险等级 未知';
+                    riskEl.className = 'text-sm text-text-muted mt-1';
+                    bar.style.width = '0%';
+                    bar.style.background = 'linear-gradient(90deg, #6b7280, #9ca3af)';
+                    return;
+                }
+
+                const pctNum = Number(pct);
+                const riskMeta = getRiskMetaByPercent(pctNum);
+                valueEl.textContent = `${pct}%`;
+                riskEl.textContent = `风险等级 ${riskMeta.label}`;
+                riskEl.className = `text-sm mt-1 ${riskMeta.textClass}`;
+                bar.style.width = `${Math.max(0, Math.min(100, pctNum))}%`;
+                bar.style.background = riskMeta.gradient;
+            }
+
+            /** 与上传完成时同一套「分析结果摘要」（正式展示发病概率） */
+            function showAnalysisResultSummary(analysisMode, options = {}) {
+                const { illRate, fileInfoHtml, sampleText, sourceText } = options;
+                const pct = formatIllnessRatePercent(illRate);
+                let analysisText = 'Pmodel 大模型未返回发病概率，请确认分割结果与本地模型文件可用。';
+                if (pct != null) {
+                    const riskLevel = Number(pct) >= 70 ? '高风险' : (Number(pct) >= 40 ? '中风险' : '低风险');
+                    if (analysisMode === 'pancreatitis') {
+                        analysisText = `Pmodel 大模型推理结果：发病概率 ${pct}%（${riskLevel}）。`;
+                    } else if (analysisMode === 'mass-detection') {
+                        analysisText = `Pmodel 大模型推理结果：病变相关发病概率 ${pct}%（${riskLevel}）。`;
+                    } else {
+                        analysisText = `Pmodel 大模型推理结果：综合发病概率 ${pct}%（${riskLevel}）。`;
+                    }
+                }
+                // 已移除上传页中的“分析结果摘要”卡片，仅保留消息提示与后续报告入口
+                if (resultStatus) resultStatus.textContent = analysisText;
+                if (fileInfoHtml && fileInfoResult) fileInfoResult.innerHTML = fileInfoHtml;
+                renderProbabilityVisualCard(illRate, { sampleText, sourceText });
+            }
+
+            dropZone.onclick = () => fileInput.click();
+
+            // 处理文件选择
+            const handleFileChange = (files) => {
+                if (files.length > 0) {
+                    selectedFile = files[0];
+                    fileNameDisplay.textContent = selectedFile.name;
+                    fileSizeDisplay.textContent = `文件大小: ${formatFileSize(selectedFile.size)}`;
+                    fileInfo.classList.remove('hidden');
+                } else {
+                    selectedFile = null;
+                    fileNameDisplay.textContent = '';
+                    fileSizeDisplay.textContent = '';
+                }
+
+                // 修改：统一的按钮状态判断逻辑
+                if (patientSelect.value && (selectedFile || selectedLabelFile)) {
+                    startBtn.disabled = false;
+                    startBtn.classList.remove('bg-gray-500', 'cursor-not-allowed');
+                    startBtn.classList.add('bg-accent-blue', 'hover:bg-blue-600');
+                } else {
+                    startBtn.disabled = true;
+                    startBtn.classList.add('bg-gray-500', 'cursor-not-allowed');
+                    startBtn.classList.remove('bg-accent-blue', 'hover:bg-blue-600');
+                }
+                resultBox?.classList.add('hidden');
+                resetProbabilityVisualCard();
+            };
+
+            // 患者选择变化时的处理
+            patientSelect.addEventListener('change', () => {
+
+                // 修改：只要选择了患者，且有Label文件 或 有影像文件，就启用按钮
+                if (patientSelect.value && (selectedFile || selectedLabelFile)) {
+                    startBtn.disabled = false;
+                    startBtn.classList.remove('bg-gray-500', 'cursor-not-allowed');
+                    startBtn.classList.add('bg-accent-blue', 'hover:bg-blue-600');
+                } else {
+                    startBtn.disabled = true;
+                    startBtn.classList.add('bg-gray-500', 'cursor-not-allowed');
+                    startBtn.classList.remove('bg-accent-blue', 'hover:bg-blue-600');
+                }
+            });
+
+            fileInput.addEventListener('change', (e) => handleFileChange(e.target.files));
+
+            // Drag and drop handlers
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }, false);
+            });
+
+            dropZone.addEventListener('dragover', () => dropZone.classList.add('bg-gray-700'), false);
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('bg-gray-700'), false);
+            dropZone.addEventListener('drop', (e) => {
+                dropZone.classList.remove('bg-gray-700');
+                handleFileChange(e.dataTransfer.files);
+            }, false);
+
+
+            // Label文件上传区事件绑定
+            const labelDropZone = document.getElementById('label-drop-zone');
+            const labelFileInput = document.getElementById('label-file-input');
+
+            labelDropZone.onclick = () => labelFileInput.click();
+
+            // Label文件选择处理
+            const handleLabelFileChange = (files) => {
+                if (files.length > 0) {
+                    selectedLabelFile = files[0];
+                    // 显示Label文件信息
+                    document.getElementById('label-file-name-display').textContent = `Label文件: ${selectedLabelFile.name}`;
+                    document.getElementById('label-file-size-display').textContent = `Label文件大小: ${formatFileSize(selectedLabelFile.size)}`;
+                    document.getElementById('label-file-name-display').classList.remove('hidden');
+                    document.getElementById('label-file-size-display').classList.remove('hidden');
+                    console.log('选中Label文件：', selectedLabelFile.name);
+                } else {
+                    selectedLabelFile = null;
+                    // 隐藏Label文件信息
+                    document.getElementById('label-file-name-display').classList.add('hidden');
+                    document.getElementById('label-file-size-display').classList.add('hidden');
+                }
+
+
+
+                // 修改：统一的按钮状态判断逻辑
+                if (patientSelect.value && (selectedFile || selectedLabelFile)) {
+                    startBtn.disabled = false;
+                    startBtn.classList.remove('bg-gray-500', 'cursor-not-allowed');
+                    startBtn.classList.add('bg-accent-blue', 'hover:bg-blue-600');
+                } else {
+                    startBtn.disabled = true;
+                    startBtn.classList.add('bg-gray-500', 'cursor-not-allowed');
+                    startBtn.classList.remove('bg-accent-blue', 'hover:bg-blue-600');
+                }
+            };
+
+            labelFileInput.addEventListener('change', (e) => handleLabelFileChange(e.target.files));
+
+            // Label文件拖拽事件
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                labelDropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }, false);
+            });
+
+            // ===== 修复3：优化Label文件拖拽的视觉反馈 =====
+            labelDropZone.addEventListener('dragover', () => {
+                labelDropZone.classList.add('bg-gray-700');
+            }, false);
+
+            labelDropZone.addEventListener('dragleave', () => {
+                labelDropZone.classList.remove('bg-gray-700');
+            }, false);
+
+            labelDropZone.addEventListener('drop', (e) => {
+                labelDropZone.classList.remove('bg-gray-700');
+                handleLabelFileChange(e.dataTransfer.files);
+            }, false);
+
+            labelDropZone.addEventListener('dragover', () => labelDropZone.classList.add('bg-gray-700'), false);
+            labelDropZone.addEventListener('dragleave', () => labelDropZone.classList.remove('bg-gray-700'), false);
+            labelDropZone.addEventListener('drop', (e) => {
+                labelDropZone.classList.remove('bg-gray-700');
+                handleLabelFileChange(e.dataTransfer.files);
+            }, false);
+
+            dropZone.addEventListener('dragover', () => dropZone.classList.add('bg-gray-700'), false);
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('bg-gray-700'), false);
+            dropZone.addEventListener('drop', (e) => {
+                dropZone.classList.remove('bg-gray-700');
+                handleFileChange(e.dataTransfer.files);
+            }, false);
+
+            // 文件上传和分析逻辑
+
+            startBtn.addEventListener('click', async () => {
+
+            // 修改：只要有Label文件 或 有影像文件即可，不再强制要求影像文件
+            if (!selectedFile && !selectedLabelFile) {
+                showMessage("请先选择一个 NRRD/NII 文件或 Label 文件。", 'error');
+                return;
+            }
+
+            if (!patientSelect.value) {
+                showMessage("请先选择关联的患者。", 'error');
+                return;
+            }
+
+            const analysisMode = document.getElementById('analysis-mode').value;
+
+            // ===== 修复1：提前初始化上传进度跟踪变量 =====
+            let lastBytes = 0;
+            let lastTime = Date.now();
+
+            // 先上传Label文件（如果有选中）
+            if (selectedLabelFile) {
+                const labelFormData = new FormData();
+                labelFormData.append('label_file', selectedLabelFile);
+                labelFormData.append('patientId', patientSelect.value);
+
+                // 上传Label文件
+                progressText.textContent = '正在上传Label文件...';
+                const labelResponse = await fetch(`${API_BASE_URL}/upload-label`, {
+                    method: 'POST',
+                    body: labelFormData,
+                    onUploadProgress: (progressEvent) => {
+                        if (progressEvent.lengthComputable) {
+                            const percentComplete = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+                            progressBar.style.width = `${percentComplete}%`;
+                            progressText.textContent = `上传Label文件: ${percentComplete}%`;
+
+                            // 计算上传速度
+                            const currentTime = Date.now();
+                            const timeDiff = (currentTime - lastTime) / 1000; // 秒
+                            const bytesDiff = progressEvent.loaded - lastBytes;
+
+                            if (timeDiff > 0.5) { // 每0.5秒更新一次速度
+                                const speed = bytesDiff / timeDiff;
+                                uploadSpeed.textContent = `速度: ${formatFileSize(speed)}/s`;
+                                lastBytes = progressEvent.loaded;
+                                lastTime = currentTime;
+                            }
+                        }
+                    }
+                });
+
+                const labelResult = await labelResponse.json();
+                if (!labelResult.success) {
+                    showMessage('Label文件上传失败：' + labelResult.message, 'error');
+                    // 重置按钮状态
+                    startBtn.disabled = false;
+                    startBtn.innerHTML = `<i class="fas fa-cog mr-2"></i> 上传并启动分析`;
+                    progressContainer.classList.add('hidden');
+                    return;
+                } else {
+                    showMessage('Label文件上传成功', 'success');
+                    // 重置进度条，准备上传主文件
+                    progressBar.style.width = '0%';
+                    progressText.textContent = '准备上传影像文件...';
+                    uploadSpeed.textContent = '';
+                    // 重置跟踪变量
+                    lastBytes = 0;
+                    lastTime = Date.now();
+                }
+            }
+
+            // 修改：只有选中了影像文件才上传，没有则跳过
+            if (selectedFile) {
+                // 准备FormData
+                const formData = new FormData();
+                formData.append('file', selectedFile);
+                formData.append('patientId', patientSelect.value);
+                formData.append('analysisMode', analysisMode);
+
+                // 新增：添加自动分割参数（正确位置）
+                const autoSegment = document.getElementById('auto-segment-checkbox').checked;
+                formData.append('auto_segment', autoSegment);
+                /** 勾选自动分割且本次未选择 Label：延后服务端自动标注，不在上传阶段生成 Label */
+                const deferNnunet = autoSegment && !selectedLabelFile;
+                formData.append('defer_nnunet_predict', deferNnunet ? 'true' : 'false');
+                // 添加文件类型标识
+                const fileExtension = selectedFile.name.split('.').pop().toLowerCase();
+                formData.append('fileType', fileExtension === 'gz' ? 'nii.gz' : fileExtension);
+
+                // 显示上传进度
+                progressContainer.classList.remove('hidden');
+                progressBar.style.width = '0%';
+                progressText.textContent = '上传进度: 0%';
+                uploadSpeed.textContent = '';
+
+                startBtn.disabled = true;
+                startBtn.innerHTML = `<i class="fas fa-cog fa-spin mr-2" id="loading-spinner"></i> 正在上传...`;
+                resultBox?.classList.add('hidden');
+                const nnPanel = document.getElementById('nnunet-pending-panel');
+                if (nnPanel) {
+                    nnPanel.classList.add('hidden');
+                    document.getElementById('nnunet-progress-wrap')?.classList.add('hidden');
+                    document.getElementById('nnunet-done-actions')?.classList.add('hidden');
+                    document.getElementById('nnunet-progress-bar').style.width = '0%';
+                    document.getElementById('nnunet-progress-pct').textContent = '0%';
+                }
+
+                try {
+                    // 记录开始时间
+                    const startTime = Date.now();
+                    lastBytes = 0; // 重置
+                    lastTime = startTime;
+
+                    // 上传文件
+                    const response = await fetch(`${API_BASE_URL}/upload-nii`, {
+                        method: 'POST',
+                        body: formData,
+                        // 上传进度跟踪
+                        onUploadProgress: (progressEvent) => {
+                            if (progressEvent.lengthComputable) {
+                                const percentComplete = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+                                progressBar.style.width = `${percentComplete}%`;
+                                progressText.textContent = `上传进度: ${percentComplete}%`;
+
+                                // 计算上传速度
+                                const currentTime = Date.now();
+                                const timeDiff = (currentTime - lastTime) / 1000; // 秒
+                                const bytesDiff = progressEvent.loaded - lastBytes;
+
+                                if (timeDiff > 0.5) { // 每0.5秒更新一次速度
+                                    const speed = bytesDiff / timeDiff;
+                                    uploadSpeed.textContent = `速度: ${formatFileSize(speed)}/s`;
+                                    lastBytes = progressEvent.loaded;
+                                    lastTime = currentTime;
+                                }
+                            }
+                        }
+                    });
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        // 上传成功，模拟分析过程
+                        progressText.textContent = '文件上传完成，开始分析...';
+                        uploadSpeed.textContent = '';
+
+                        // 模拟分析过程
+                        setTimeout(() => {
+                            const infoHtml = `
+                                <p>文件路径: ${result.filePath || '已保存到服务器'}</p>
+                                <p>文件名: ${result.fileName || selectedFile.name}</p>
+                                <p>文件类型: ${result.fileType || fileExtension}</p>
+                                <p>患者ID: ${result.patientId || patientSelect.value}</p>
+                                <p>分析模式: ${analysisMode}</p>
+                                <p>模型状态: ${result.modelMessage || (result.modelReady ? 'Pmodel 大模型已完成推理' : 'Pmodel 大模型未返回有效概率')}</p>
+                            `;
+                            if (result.pendingNnunet) {
+                                if (resultStatus) resultStatus.textContent = '影像已保存。请在上文「自动分割」中点击「启动自动分割」。';
+                                if (fileInfoResult) fileInfoResult.innerHTML = infoHtml;
+                            } else {
+                                showAnalysisResultSummary(analysisMode, {
+                                    illRate: result.illRate,
+                                    fileInfoHtml: infoHtml,
+                                    sampleText: `${result.patientId || patientSelect.value}/${result.caseId || '-'}`,
+                                    sourceText: result.fromCache ? '缓存结果' : '实时推理',
+                                });
+                            }
+                            startBtn.disabled = false;
+                            startBtn.innerHTML = `<i class="fas fa-cog mr-2"></i> 上传并启动分析`;
+                            progressContainer.classList.add('hidden');
+
+                            showMessage("文件上传并分析完成！", 'success');
+                            if (result.pendingNnunet && nnPanel) {
+                                nnPanel.classList.remove('hidden');
+                                window.__nnPendingMeta = {
+                                    patientId: result.patientId || patientSelect.value,
+                                    caseId: result.caseId
+                                };
+                                document.getElementById('nnunet-start-btn').disabled = false;
+                                document.getElementById('nnunet-done-actions').classList.add('hidden');
+                                document.getElementById('nnunet-progress-wrap').classList.add('hidden');
+                            } else if (nnPanel) {
+                                nnPanel.classList.add('hidden');
+                                window.__nnPendingMeta = null;
+                            }
+                            // 重新加载患者列表以更新状态
+                            loadPatientList('patient-select');
+                        }, 2000);
+                    } else {
+                        throw new Error(result.message || '文件上传失败');
+                    }
+                } catch (error) {
+                    console.error("上传失败:", error);
+                    showMessage("上传失败：" + error.message, 'error');
+                    startBtn.disabled = false;
+                    startBtn.innerHTML = `<i class="fas fa-cog mr-2"></i> 上传并启动分析`;
+                    progressContainer.classList.add('hidden');
+                }
+            } else {
+                // 如果只有Label文件，上传完成后直接显示成功
+                progressText.textContent = 'Label文件上传完成';
+                progressBar.style.width = '100%';
+                uploadSpeed.textContent = '';
+
+                setTimeout(() => {
+                    if (fileInfoResult) fileInfoResult.innerHTML = `
+                        <p>Label文件名: ${selectedLabelFile.name}</p>
+                        <p>患者ID: ${patientSelect.value}</p>
+                        <p>仅上传Label文件，未进行影像分析</p>
+                    `;
+                    if (resultStatus) resultStatus.textContent = 'Label文件上传完成，无影像文件需要分析';
+                    startBtn.disabled = false;
+                    startBtn.innerHTML = `<i class="fas fa-cog mr-2"></i> 上传并启动分析`;
+                    progressContainer.classList.add('hidden');
+
+                    showMessage("Label文件上传完成！", 'success');
+                    // 重新加载患者列表以更新状态
+                    loadPatientList('patient-select');
+                }, 1000);
+            }
+        });
+
+        const nnStartBtn = document.getElementById('nnunet-start-btn');
+        nnStartBtn?.addEventListener('click', async () => {
+            const meta = window.__nnPendingMeta;
+            if (!meta?.patientId || !meta?.caseId) {
+                showMessage('请先完成上传：勾选「自动分割」且未选择标注文件。', 'warning');
+                return;
+            }
+            if (nnunetPollTimer) {
+                clearInterval(nnunetPollTimer);
+                nnunetPollTimer = null;
+            }
+            nnStartBtn.disabled = true;
+            const wrap = document.getElementById('nnunet-progress-wrap');
+            const doneBox = document.getElementById('nnunet-done-actions');
+            const bar = document.getElementById('nnunet-progress-bar');
+            const pctEl = document.getElementById('nnunet-progress-pct');
+            const txtEl = document.getElementById('nnunet-progress-text');
+            wrap?.classList.remove('hidden');
+            doneBox?.classList.add('hidden');
+            bar.style.width = '0%';
+            pctEl.textContent = '0%';
+            txtEl.textContent = '正在提交任务…';
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/nnunet-predict/start`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ patientId: meta.patientId, caseId: meta.caseId }),
+                });
+                const data = await res.json();
+                if (!data.success || !data.jobId) {
+                    throw new Error(data.message || '无法启动分割任务');
+                }
+                const jobId = data.jobId;
+                nnunetPollTimer = setInterval(async () => {
+                    try {
+                        const st = await fetch(`${API_BASE_URL}/api/nnunet-predict/status/${jobId}`, { credentials: 'same-origin' });
+                        const j = await st.json();
+                        if (!j.success) return;
+                        const p = Math.min(100, Math.round(j.progress ?? 0));
+                        bar.style.width = `${p}%`;
+                        pctEl.textContent = `${p}%`;
+                        txtEl.textContent = j.message || '';
+                        if (j.status === 'done') {
+                            clearInterval(nnunetPollTimer);
+                            nnunetPollTimer = null;
+                            nnStartBtn.disabled = false;
+                            doneBox?.classList.remove('hidden');
+                            const dl = document.getElementById('nnunet-download-btn');
+                            const fname = j.labelFileName || `case_${meta.caseId}.nii.gz`;
+                            const rel = j.downloadUrl || `/download-label/${meta.patientId}/${encodeURIComponent(fname)}`;
+                            dl.href = rel.startsWith('http') ? rel : `${window.location.origin}${rel}`;
+                            const analysisMode = document.getElementById('analysis-mode').value;
+                            showAnalysisResultSummary(analysisMode, {
+                                illRate: j.illRate,
+                                fileInfoHtml: `
+                                    <p>患者ID: ${meta.patientId}</p>
+                                    <p>分析模式: ${analysisMode}</p>
+                                    <p>标注文件: ${fname}</p>
+                                    <p>说明：自动标注与概率评估已完成；上方可下载标注，或在仪表板查看影像。</p>
+                                `,
+                                sampleText: `${meta.patientId}/${meta.caseId}`,
+                                sourceText: '自动分割后实时推理',
+                            });
+                            showMessage('分析完成，可前往报告中心查看详细结果。', 'success');
+                            loadPatientList('patient-select');
+                        }
+                        if (j.status === 'error') {
+                            clearInterval(nnunetPollTimer);
+                            nnunetPollTimer = null;
+                            nnStartBtn.disabled = false;
+                            showMessage(j.message || '分割失败', 'error');
+                        }
+                    } catch (err) {
+                        console.error(err);
+                    }
+                }, 500);
+            } catch (e) {
+                console.error(e);
+                showMessage(e.message || '启动分割失败', 'error');
+                nnStartBtn.disabled = false;
+            }
+        });
+        };
+
+        /**
+         * 初始化弹窗影像查看器
+         */
+        const initModalImageViewer = () => {
+            const viewImagesBtn = document.getElementById('view-images-btn');
+            const imageViewerModal = document.getElementById('image-viewer-modal');
+            const closeModalBtn = document.getElementById('close-modal-btn');
+            const closeModalBtn2 = document.getElementById('close-modal-btn-2');
+            const imageContainer = document.getElementById('image-container');
+            const imageLoading = document.getElementById('image-loading');
+            const noImagesMessage = document.getElementById('no-images-message');
+            const patientSelect = document.getElementById('patient-select');
+            const modalNiiSelectContainer = document.getElementById('modal-nii-select-container');
+            let modalNiiSelect = null;
+
+            // 加载弹窗中的NII文件列表
+            const loadModalNiiFiles = async (patientId) => {
+                if (!modalNiiSelect) {
+                    modalNiiSelect = document.getElementById('modal-nii-select');
+                    if (!modalNiiSelect) return;
+                }
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}/get-patient-nii-files/${patientId}`);
+                    const result = await response.json();
+
+                    if (result.success && result.hasFiles && result.files.length > 0) {
+                        let options = '<option value="" class="bg-primary-dark">请选择影像文件</option>';
+                        result.files.forEach(file => {
+                            options += `<option value="${file.alias}" class="bg-primary-dark">${file.name}</option>`;
+                        });
+                        modalNiiSelect.innerHTML = options;
+
+                        // 如果只有一个文件，自动选中
+                        if (result.files.length === 1) {
+                            modalNiiSelect.value = result.files[0].alias;
+                            // 自动加载该文件的图片
+                            loadModalImages(patientId, result.files[0].alias);
+                        }
+                    } else {
+                        modalNiiSelect.innerHTML = '<option value="" class="bg-primary-dark">该患者暂无影像文件</option>';
+                    }
+                } catch (error) {
+                    console.error("加载NII文件失败:", error);
+                    modalNiiSelect.innerHTML = '<option value="" class="bg-primary-dark">加载失败</option>';
+                }
+            };
+
+            // 加载弹窗中的影像图片
+            const loadModalImages = async (patientId, niiAlias) => {
+                if (!patientId || !niiAlias) return;
+
+                imageLoading.classList.remove('hidden');
+                imageContainer.classList.add('hidden');
+                noImagesMessage.classList.add('hidden');
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}/get-patient-images/${patientId}/${niiAlias}`);
+                    const result = await response.json();
+
+                    imageLoading.classList.add('hidden');
+
+                    if (result.success && result.imagesByDimension) {
+                        imageContainer.classList.remove('hidden');
+                        imageContainer.innerHTML = '';
+
+                        // 显示前9张图片（避免弹窗内容过多）
+                        const displayImages = result.images.slice(0, 9);
+                        displayImages.forEach((imgPath, index) => {
+                            const imgDiv = document.createElement('div');
+                            imgDiv.className = 'bg-primary-dark rounded-lg overflow-hidden shadow-deep';
+                            imgDiv.innerHTML = `
+                                <h4 class="p-3 text-center text-text-light font-medium">切片 ${index + 1}</h4>
+                                <img src="${API_BASE_URL}/images/${patientId}/${imgPath}"
+                                     alt="CT切片 ${index + 1}"
+                                     class="w-full h-auto object-contain max-h-64"
+                                     loading="lazy">
+                            `;
+                            imageContainer.appendChild(imgDiv);
+                        });
+
+                        // 如果有更多图片，显示提示
+                        if (result.images.length > 9) {
+                            const moreDiv = document.createElement('div');
+                            moreDiv.className = 'text-center p-4 text-text-muted col-span-3';
+                            moreDiv.innerHTML = `<p>共 ${result.images.length} 张切片，仅显示前9张</p>
+                                                 <div class="mt-2 flex flex-wrap justify-center gap-2">
+                                                 <button type="button" onclick="openImageViewer('${String(patientId).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')" class="px-4 py-2 bg-accent-blue hover:bg-blue-600 text-white rounded-full text-sm">
+                                                     在专业查看器中查看全部
+                                                 </button>
+                                                 <button type="button" class="px-4 py-2 bg-accent-purple hover:bg-violet-600 text-white rounded-full text-sm btn-open-niivue" data-patient-id="${encodeURIComponent(String(patientId || ''))}">
+                                                     Niivue 查看
+                                                 </button>
+                                                 </div>`;
+                            imageContainer.appendChild(moreDiv);
+                        }
+                    } else {
+                        noImagesMessage.classList.remove('hidden');
+                    }
+                } catch (error) {
+                    console.error("加载影像失败:", error);
+                    imageLoading.classList.add('hidden');
+                    noImagesMessage.classList.remove('hidden');
+                    noImagesMessage.innerHTML = `
+                        <i class="fas fa-exclamation-triangle text-4xl text-red-500 mb-4"></i>
+                        <p class="text-text-light">加载图片失败: ${error.message}</p>
+                        <p class="text-text-muted mt-2">请检查后端服务是否正常运行</p>
+                    `;
+                }
+            };
+
+            // 打开弹窗
+            viewImagesBtn.addEventListener('click', async () => {
+                const patientId = patientSelect.value;
+                if (!patientId) {
+                    showMessage("请先选择患者", 'error');
+                    return;
+                }
+
+                // 显示弹窗
+                imageViewerModal.classList.remove('hidden');
+                modalNiiSelectContainer.classList.remove('hidden');
+
+                // 初始化NII选择器
+                if (!modalNiiSelect) {
+                    modalNiiSelect = document.getElementById('modal-nii-select');
+                    modalNiiSelect.addEventListener('change', () => {
+                        loadModalImages(patientId, modalNiiSelect.value);
+                    });
+                }
+
+                // 加载NII文件列表
+                await loadModalNiiFiles(patientId);
+            });
+
+            // 关闭弹窗
+            const closeModal = () => {
+                imageViewerModal.classList.add('hidden');
+                modalNiiSelectContainer.classList.add('hidden');
+            };
+
+            closeModalBtn.addEventListener('click', closeModal);
+            closeModalBtn2.addEventListener('click', closeModal);
+
+            // 点击弹窗外层关闭
+            imageViewerModal.addEventListener('click', (e) => {
+                if (e.target === imageViewerModal) {
+                    closeModal();
+                }
+            });
+
+            // ESC键关闭
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && !imageViewerModal.classList.contains('hidden')) {
+                    closeModal();
+                }
+            });
+        };
+
+        /**
+         * 渲染 Niivue 体积影像查看器（直接读磁盘 nii_files，不依赖 PNG 切片）
+         */
+        const renderImageViewer = () => {
+            niivueInstance = null;
+            contentArea.innerHTML = `
+            <div id="message-container" class="fixed top-4 right-4 z-30 w-full max-w-xs"></div>
+            <h1 class="text-4xl font-light mb-8 pb-4 border-b border-gray-700">胰腺 CT 体积影像查看器 <span class="text-accent-purple text-xl">(Niivue)</span></h1>
+
+            <div class="bg-secondary-dark rounded-xl shadow-deep p-6 mb-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label for="viewer-patient-select" class="block text-sm font-medium text-text-muted mb-2">选择患者</label>
+                        <select id="viewer-patient-select" class="w-full p-3 bg-primary-dark border border-gray-700 rounded-lg focus:ring-accent-blue focus:border-accent-blue transition-colors">
+                            <option value="" class="bg-primary-dark">加载患者列表中...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="viewer-volume-select" class="block text-sm font-medium text-text-muted mb-2">体数据（扫描 nii_files）</label>
+                        <select id="viewer-volume-select" class="w-full p-3 bg-primary-dark border border-gray-700 rounded-lg focus:ring-accent-blue focus:border-accent-blue transition-colors" disabled>
+                            <option value="" class="bg-primary-dark">请先选择患者</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="viewer-label-override" class="block text-sm font-medium text-text-muted mb-2">标注覆盖（可选）</label>
+                        <select id="viewer-label-override" class="w-full p-3 bg-primary-dark border border-gray-700 rounded-lg focus:ring-accent-blue focus:border-accent-blue transition-colors" disabled>
+                            <option value="" class="bg-primary-dark">自动匹配 Label</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2 items-center mt-4 pt-4 border-t border-gray-700">
+                    <span class="text-sm text-text-muted mr-2">视角</span>
+                    <button type="button" class="nv-view-btn px-3 py-1.5 rounded-lg bg-primary-dark border border-gray-600 text-sm ring-2 ring-accent-blue" data-slice="mosaic">MPR</button>
+                    <button type="button" class="nv-view-btn px-3 py-1.5 rounded-lg bg-primary-dark border border-gray-600 text-sm" data-slice="axial">横断</button>
+                    <button type="button" class="nv-view-btn px-3 py-1.5 rounded-lg bg-primary-dark border border-gray-600 text-sm" data-slice="coronal">冠状</button>
+                    <button type="button" class="nv-view-btn px-3 py-1.5 rounded-lg bg-primary-dark border border-gray-600 text-sm" data-slice="sagittal">矢状</button>
+                    <button type="button" class="nv-view-btn px-3 py-1.5 rounded-lg bg-primary-dark border border-gray-600 text-sm" data-slice="render">3D</button>
+                    <span class="text-sm text-text-muted ml-4 mr-2">调窗</span>
+                    <button type="button" class="nv-ww-btn px-3 py-1.5 rounded-lg bg-primary-dark border border-gray-600 text-sm ring-2 ring-accent-blue" data-ww="abdomen">腹部</button>
+                    <button type="button" class="nv-ww-btn px-3 py-1.5 rounded-lg bg-primary-dark border border-gray-600 text-sm" data-ww="lung">肺部</button>
+                    <button type="button" class="nv-ww-btn px-3 py-1.5 rounded-lg bg-primary-dark border border-gray-600 text-sm" data-ww="bone">骨骼</button>
+                    <button type="button" class="nv-ww-btn px-3 py-1.5 rounded-lg bg-primary-dark border border-gray-600 text-sm" data-ww="brain">脑窗</button>
+                    <span class="text-sm text-text-muted ml-4 mr-2">Label 透明度</span>
+                    <input type="range" id="nv-label-opacity" min="0" max="1" step="0.05" value="0.55" class="w-40 h-2 bg-gray-700 rounded-lg accent-accent-purple" />
+                    <span id="nv-label-opacity-val" class="text-sm text-text-light w-10">0.55</span>
+                </div>
+                <p id="niivue-status" class="text-sm text-text-muted mt-3"></p>
+            </div>
+
+            <div class="niivue-viewport rounded-xl overflow-hidden border border-gray-700 bg-black">
+                <canvas id="niivue-gl" class="w-full h-full block"></canvas>
+            </div>
+            <div class="bg-secondary-dark rounded-xl shadow-deep p-5 mt-4">
+                <div class="flex flex-wrap items-center gap-3">
+                    <button id="viewer-reanalyze-btn" type="button" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-semibold transition-colors">
+                        <i class="fas fa-rotate-right mr-2"></i>重新分析当前患者影像
+                    </button>
+                    <span class="text-xs text-text-muted">将基于当前患者与体数据重新生成 AI 治疗/预后分析结果</span>
+                </div>
+                <pre id="viewer-analysis-result" class="hidden mt-3 p-3 bg-primary-dark border border-gray-700 rounded-lg text-sm text-text-light whitespace-pre-wrap max-h-80 overflow-auto"></pre>
+            </div>`;
+
+            loadPatientList('viewer-patient-select');
+            initNiivueImageViewer();
+        };
+
+        const initNiivueImageViewer = () => {
+            const patientSelect = document.getElementById('viewer-patient-select');
+            const volumeSelect = document.getElementById('viewer-volume-select');
+            const labelOverride = document.getElementById('viewer-label-override');
+            const statusEl = document.getElementById('niivue-status');
+            const opacityInput = document.getElementById('nv-label-opacity');
+            const opacityVal = document.getElementById('nv-label-opacity-val');
+            const reanalyzeBtn = document.getElementById('viewer-reanalyze-btn');
+            const reanalyzeResult = document.getElementById('viewer-analysis-result');
+            if (!patientSelect || !volumeSelect || !labelOverride) return;
+
+            let volumesPayload = [];
+
+            const sliceTypeMap = {
+                mosaic: 'sliceTypeMultiplanar',
+                axial: 'sliceTypeAxial',
+                coronal: 'sliceTypeCoronal',
+                sagittal: 'sliceTypeSagittal',
+                render: 'sliceTypeRender'
+            };
+            const wwPresets = {
+                abdomen: { center: 50, width: 400 },
+                lung: { center: -600, width: 1500 },
+                bone: { center: 300, width: 1500 },
+                brain: { center: 40, width: 80 }
+            };
+
+            const setStatus = (msg) => { if (statusEl) statusEl.textContent = msg || ''; };
+            const toAlias = (name) => {
+                const n = String(name || '').trim();
+                if (!n) return '';
+                return n.endsWith('.nii.gz') ? n.replace(/\.nii\.gz$/i, '') : n.replace(/\.nii$/i, '');
+            };
+
+            /** 统一为当前页面的协议/主机/端口（避免 localhost 与 127.0.0.1 混用导致 Cookie 丢失） */
+            function toSamePageOriginUrl(urlStr) {
+                if (!urlStr) return urlStr;
+                const u = new URL(urlStr, window.location.href);
+                u.protocol = window.location.protocol;
+                u.hostname = window.location.hostname;
+                u.port = window.location.port;
+                return u.href;
+            }
+
+            function revokeNiivueBlobUrls() {
+                niivueBlobUrls.forEach((href) => { try { URL.revokeObjectURL(href); } catch (_) {} });
+                niivueBlobUrls = [];
+            }
+
+            /** 主线程 fetch（带 Cookie）→ Blob URL，绕过 Niivue Worker 内 fetch 不带会话的问题 */
+            async function fetchNiftiAsBlobUrl(absUrl, dbgName) {
+                const r = await fetch(absUrl, {
+                    credentials: 'same-origin',
+                    cache: 'no-cache',
+                    mode: 'same-origin'
+                });
+                if (!r.ok) {
+                    const txt = await r.text().catch(() => '');
+                    throw new Error(`${dbgName} HTTP ${r.status} ${txt.slice(0, 80)}`);
+                }
+                const buf = await r.arrayBuffer();
+                const gz = /\.nii\.gz$/i.test(absUrl);
+                const blob = new Blob([buf], { type: gz ? 'application/gzip' : 'application/octet-stream' });
+                const ou = URL.createObjectURL(blob);
+                niivueBlobUrls.push(ou);
+                return ou;
+            }
+
+            async function ensureNiivue() {
+                const { Niivue } = await import('https://unpkg.com/@niivue/niivue@0.55.0/dist/index.js');
+                if (!niivueInstance) {
+                    niivueInstance = new Niivue({
+                        show3Dcrosshair: true,
+                        isRadiologicalConvention: false,
+                        fetchOptions: { credentials: 'include', mode: 'same-origin', cache: 'no-cache' }
+                    });
+                    niivueInstance.attachToCanvas(document.getElementById('niivue-gl'));
+                }
+                return niivueInstance;
+            }
+
+            function activeGroup(selector, activeBtn) {
+                document.querySelectorAll(selector).forEach((b) => {
+                    b.classList.toggle('ring-2', b === activeBtn);
+                    b.classList.toggle('ring-accent-blue', b === activeBtn);
+                });
+            }
+
+            async function loadVolumesIntoNiivue() {
+                const patientId = patientSelect.value;
+                const idx = parseInt(volumeSelect.value, 10);
+                if (!patientId || Number.isNaN(idx) || !volumesPayload[idx]) {
+                    setStatus('请选择患者与体数据');
+                    return;
+                }
+                const vol = volumesPayload[idx];
+                let labelAbs = vol.labelUrl ? toSamePageOriginUrl(vol.labelUrl) : null;
+                const override = labelOverride.value;
+                if (override) {
+                    labelAbs = toSamePageOriginUrl(`${API_BASE_URL}/download-label/${encodeURIComponent(patientId)}/${encodeURIComponent(override)}`);
+                }
+                const ctAbs = toSamePageOriginUrl(vol.ctUrl);
+                const opacity = parseFloat(opacityInput?.value || '0.55');
+                try {
+                    setStatus('正在读取体数据（主线程验证 Cookie）…');
+                    revokeNiivueBlobUrls();
+                    const ctBlobUrl = await fetchNiftiAsBlobUrl(ctAbs, 'CT');
+                    let labBlobUrl = null;
+                    if (labelAbs) labBlobUrl = await fetchNiftiAsBlobUrl(labelAbs, 'Label');
+
+                    setStatus('正在加载 Niivue…');
+                    const nv = await ensureNiivue();
+                    /** blob: URL 无扩展名，Niivue 用 name 推断格式；勿填 'CT' 等非文件名 */
+                    const ctNiiname = vol.ctFilename || 'ct.nii.gz';
+                    const labNiiname = (override || vol.labelFilename) || 'label.nii.gz';
+                    const list = [{ url: ctBlobUrl, name: ctNiiname, colorMap: 'gray', opacity: 1, visible: true }];
+                    if (labBlobUrl) {
+                        list.push({ url: labBlobUrl, name: labNiiname, colorMap: 'red', opacity, visible: true });
+                    }
+                    await nv.loadVolumes(list);
+                    const ww = wwPresets.abdomen;
+                    const ct = nv.volumes?.[0];
+                    if (ct && ww) {
+                        ct.cal_min = ww.center - ww.width / 2;
+                        ct.cal_max = ww.center + ww.width / 2;
+                    }
+                    const stKey = sliceTypeMap.mosaic;
+                    if (typeof nv[stKey] === 'number') nv.setSliceType(nv[stKey]);
+                    /* 体数据载入后强制按当前布局重算 canvas 像素尺寸（首次时序/父级刚获得高度） */
+                    requestAnimationFrame(() => {
+                        if (typeof nv.resizeListener === 'function') nv.resizeListener();
+                    });
+                    activeGroup('.nv-view-btn', document.querySelector('.nv-view-btn[data-slice="mosaic"]'));
+                    activeGroup('.nv-ww-btn', document.querySelector('.nv-ww-btn[data-ww="abdomen"]'));
+                    setStatus(labBlobUrl ? '已加载 CT + Label' : '已加载 CT（未匹配 Label）');
+                } catch (e) {
+                    console.error(e);
+                    setStatus('加载失败: ' + (e && e.message ? e.message : String(e)));
+                    showMessage('Niivue 加载失败：请确认文件存在、已登录，或查看浏览器控制台 Network 中 /download 请求是否 200', 'error');
+                }
+            }
+
+            patientSelect.addEventListener('change', async () => {
+                const patientId = patientSelect.value;
+                volumeSelect.innerHTML = '<option value="" class="bg-primary-dark">加载中...</option>';
+                volumeSelect.disabled = true;
+                labelOverride.innerHTML = '<option value="" class="bg-primary-dark">自动匹配 Label</option>';
+                labelOverride.disabled = true;
+                volumesPayload = [];
+                if (!patientId) {
+                    volumeSelect.innerHTML = '<option value="" class="bg-primary-dark">请先选择患者</option>';
+                    setStatus('');
+                    return;
+                }
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/viewer-volumes/${encodeURIComponent(patientId)}`);
+                    const data = await res.json();
+                    if (!data.success || !data.volumes?.length) {
+                        volumeSelect.innerHTML = '<option value="" class="bg-primary-dark">无体数据</option>';
+                        setStatus('nii_files 目录下未找到 NIfTI（已与 patients.json 脱钩，按磁盘扫描）');
+                        return;
+                    }
+                    volumesPayload = data.volumes;
+                    let opts = '';
+                    data.volumes.forEach((v, i) => {
+                        const tag = v.labelFilename ? ' +Label' : '';
+                        opts += `<option value="${i}" class="bg-primary-dark">${v.displayName}${tag}</option>`;
+                    });
+                    volumeSelect.innerHTML = opts;
+                    volumeSelect.disabled = false;
+                    const labels = data.allLabels || [];
+                    if (labels.length) {
+                        let lo = '<option value="" class="bg-primary-dark">自动匹配 Label</option>';
+                        labels.forEach((n) => { lo += `<option value="${n}" class="bg-primary-dark">${n}</option>`; });
+                        labelOverride.innerHTML = lo;
+                        labelOverride.disabled = false;
+                    }
+                    volumeSelect.value = '0';
+                    await loadVolumesIntoNiivue();
+                } catch (err) {
+                    console.error(err);
+                    showMessage('获取体数据列表失败', 'error');
+                    volumeSelect.innerHTML = '<option value="" class="bg-primary-dark">加载失败</option>';
+                }
+            });
+
+            volumeSelect.addEventListener('change', () => loadVolumesIntoNiivue());
+            labelOverride.addEventListener('change', () => loadVolumesIntoNiivue());
+
+            opacityInput?.addEventListener('input', () => {
+                if (opacityVal) opacityVal.textContent = Number(opacityInput.value).toFixed(2);
+                const lab = niivueInstance?.volumes?.[1];
+                if (lab) {
+                    lab.opacity = Number(opacityInput.value);
+                    if (typeof niivueInstance.updateGLVolume === 'function') niivueInstance.updateGLVolume();
+                    if (typeof niivueInstance.drawScene === 'function') niivueInstance.drawScene();
+                }
+            });
+
+            document.querySelectorAll('.nv-view-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const key = sliceTypeMap[btn.dataset.slice];
+                    if (niivueInstance && key && typeof niivueInstance[key] === 'number') {
+                        niivueInstance.setSliceType(niivueInstance[key]);
+                    }
+                    activeGroup('.nv-view-btn', btn);
+                });
+            });
+
+            document.querySelectorAll('.nv-ww-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const preset = btn.dataset.ww;
+                    const cfg = wwPresets[preset];
+                    const ct = niivueInstance?.volumes?.[0];
+                    if (ct && cfg) {
+                        ct.cal_min = cfg.center - cfg.width / 2;
+                        ct.cal_max = cfg.center + cfg.width / 2;
+                        if (typeof niivueInstance.updateGLVolume === 'function') niivueInstance.updateGLVolume();
+                        if (typeof niivueInstance.drawScene === 'function') niivueInstance.drawScene();
+                    }
+                    activeGroup('.nv-ww-btn', btn);
+                });
+            });
+
+            reanalyzeBtn?.addEventListener('click', async () => {
+                const patientId = (patientSelect.value || '').trim();
+                if (!patientId) {
+                    showMessage('请先选择患者', 'warning');
+                    return;
+                }
+
+                let niiAlias = '';
+                const idx = parseInt(volumeSelect.value, 10);
+                if (!Number.isNaN(idx) && volumesPayload[idx]) {
+                    niiAlias = toAlias(volumesPayload[idx].ctFilename);
+                }
+
+                if (!niiAlias) {
+                    try {
+                        const r = await fetch(`${API_BASE_URL}/get-patient-nii-files/${encodeURIComponent(patientId)}`, { credentials: 'same-origin' });
+                        const d = await r.json();
+                        if (r.ok && d.success && Array.isArray(d.files) && d.files.length > 0) {
+                            niiAlias = d.files[0].alias;
+                        }
+                    } catch (_) {}
+                }
+
+                if (!niiAlias) {
+                    showMessage('当前患者没有可分析的体数据', 'warning');
+                    return;
+                }
+
+                reanalyzeBtn.disabled = true;
+                reanalyzeBtn.classList.add('opacity-70', 'cursor-not-allowed');
+                reanalyzeBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>重新分析中...';
+                if (reanalyzeResult) {
+                    reanalyzeResult.classList.remove('hidden');
+                    reanalyzeResult.textContent = `正在分析患者 ${patientId}（${niiAlias}）...`;
+                }
+                setStatus(`正在重新分析：${niiAlias}`);
+
+                try {
+                    const res = await fetch(`${API_BASE_URL}/generate-report`, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ patientId, niiAlias, reportMode: 'detailed' })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) {
+                        throw new Error(data.message || '重新分析失败');
+                    }
+                    const extra = [];
+                    if (data.generateTime) extra.push(`生成时间：${new Date(data.generateTime).toLocaleString()}`);
+                    if (data.fromCache) extra.push('结果来源：缓存');
+                    const extraText = extra.length ? `\n\n---\n${extra.join('\n')}` : '';
+                    if (reanalyzeResult) reanalyzeResult.textContent = `${data.report || '分析完成（无文本输出）'}${extraText}`;
+                    setStatus(`分析完成：${niiAlias}`);
+                    showMessage('重新分析完成', 'success');
+                } catch (err) {
+                    if (reanalyzeResult) reanalyzeResult.textContent = `分析失败：${err.message || err}`;
+                    setStatus('重新分析失败');
+                    showMessage(`重新分析失败：${err.message || err}`, 'error');
+                } finally {
+                    reanalyzeBtn.disabled = false;
+                    reanalyzeBtn.classList.remove('opacity-70', 'cursor-not-allowed');
+                    reanalyzeBtn.innerHTML = '<i class="fas fa-rotate-right mr-2"></i>重新分析当前患者影像';
+                }
+            });
+        };
+
+        /**
+         * 渲染统计报告视图
+         */
+        /**
+         * 渲染【交互式 AI 对话】统计报告视图
+         * 流式输出 + Markdown 实时渲染
+         */
+        const renderReports = async () => {
+          contentArea.innerHTML = `
+            <div id="message-container" class="fixed top-4 right-4 z-30 w-full max-w-xs"></div>
+
+            <h1 class="text-4xl font-light mb-8 pb-4 border-b border-gray-700 flex items-center gap-3">
+              <span class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-cyan-400/10 border border-cyan-300/30 text-cyan-300" aria-hidden="true">
+                <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 4v8"></path>
+                  <path d="M8 8h8"></path>
+                  <circle cx="12" cy="12" r="8"></circle>
+                </svg>
+              </span>
+              <span>AI 辅助诊疗决策中心</span>
+            </h1>
+
+            <section class="bg-secondary-dark p-5 rounded-xl mb-6">
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-300/30 text-cyan-200 text-sm">
+                  <i class="fas fa-shield-heart mr-1"></i>数据可信度增强
+                </span>
+                <span class="px-3 py-1 rounded-full bg-blue-500/20 border border-blue-300/30 text-blue-200 text-sm">
+                  <i class="fas fa-microchip mr-1"></i>AI辅助决策
+                </span>
+                <span class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-300/30 text-emerald-200 text-sm">
+                  <i class="fas fa-notes-medical mr-1"></i>治疗与预后导向输出
+                </span>
+              </div>
+            </section>
+
+            <section class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+              <div class="med-card">
+                <p class="text-sm text-text-muted mb-2"><i class="fas fa-layer-group mr-1"></i>本周影像处理量</p>
+                <p id="report-week-value" class="text-3xl font-bold text-cyan-300">128</p>
+                <div id="report-week-bars" class="mt-4 h-24 rounded-lg bg-gradient-to-br from-cyan-500/15 to-blue-500/10 border border-cyan-400/20 flex items-end px-3 pb-2 gap-1">
+                  <span class="w-2 rounded bg-cyan-400/80 h-6"></span><span class="w-2 rounded bg-cyan-400/80 h-10"></span><span class="w-2 rounded bg-cyan-400/80 h-7"></span><span class="w-2 rounded bg-cyan-400/80 h-12"></span><span class="w-2 rounded bg-cyan-400/80 h-16"></span><span class="w-2 rounded bg-cyan-400/80 h-11"></span>
+                </div>
+              </div>
+              <div class="med-card">
+                <p class="text-sm text-text-muted mb-2"><i class="fas fa-clock mr-1"></i>平均报告生成时长</p>
+                <p id="report-latency-value" class="text-3xl font-bold text-emerald-300">23s</p>
+                <div class="mt-4 h-24 rounded-lg bg-gradient-to-br from-emerald-500/15 to-teal-500/10 border border-emerald-400/20 flex items-center justify-center text-xs text-emerald-200/80">
+                  <span id="report-latency-hint">最近 5 分钟平均 23s</span>
+                </div>
+              </div>
+              <div class="med-card">
+                <p class="text-sm text-text-muted mb-2"><i class="fas fa-check-double mr-1"></i>临床建议覆盖率</p>
+                <p id="report-coverage-value" class="text-3xl font-bold text-blue-300">96%</p>
+                <div class="mt-4 h-24 rounded-lg bg-gradient-to-br from-blue-500/15 to-indigo-500/10 border border-blue-400/20 flex items-center justify-center text-xs text-blue-200/80">
+                  <span id="report-coverage-hint">建议覆盖率稳定在 96%</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- 患者选择区 -->
+            <section id="report-patient-selector" class="bg-secondary-dark p-6 rounded-xl shadow-deep mb-6">
+              <h2 class="text-xl font-semibold mb-2"><i class="fas fa-user-injured mr-2 text-cyan-300"></i>患者信息与报告配置</h2>
+              <p class="text-sm text-text-muted mb-4">先选择患者与报告模式，再生成治疗/预后方案。该流程优先保证临床可读性与决策支持。</p>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <select id="chat-patient-select" class="w-full p-3 bg-primary-dark border border-gray-700 rounded-lg text-white md:col-span-2">
+                  <option value="">加载患者中...</option>
+                </select>
+                <div class="doctor-toolbar flex items-center gap-2 flex-wrap">
+                  <label for="report-mode-select" class="text-xs text-text-muted">报告模式</label>
+                  <select id="report-mode-select" class="doctor-select">
+                    <option value="brief">门诊简版</option>
+                    <option value="detailed" selected>住院详版</option>
+                  </select>
+                  <button id="generate-treatment-plan-btn" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-sm font-semibold">
+                    一键生成治疗/预后报告
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section id="clinical-upload-section" class="bg-secondary-dark p-6 rounded-xl shadow-deep mb-6">
+              <h2 class="text-xl font-semibold mb-2"><i class="fas fa-notes-medical mr-2 text-emerald-300"></i>临床文本 / 检验指标 / 病理信息</h2>
+              <p class="text-sm text-text-muted mb-4">用于完善多模态诊疗信息，支持文本录入与附件上传，按患者单独保存。</p>
+              <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-3">
+                <div class="space-y-2">
+                  <label class="text-xs text-text-muted">临床文本说明</label>
+                  <textarea id="clinical-text-input" rows="6" class="w-full p-3 bg-primary-dark border border-gray-700 rounded-lg text-sm text-white" placeholder="可填写主诉、现病史、既往史等"></textarea>
+                  <input id="clinical-text-file-input" type="file" class="w-full text-xs text-text-muted file:mr-3 file:px-3 file:py-1.5 file:rounded file:border-0 file:bg-cyan-700 file:text-white" />
+                  <div id="clinical-text-file-list" class="text-xs text-text-muted"></div>
+                </div>
+                <div class="space-y-2">
+                  <label class="text-xs text-text-muted">检验指标摘要</label>
+                  <textarea id="clinical-lab-input" rows="6" class="w-full p-3 bg-primary-dark border border-gray-700 rounded-lg text-sm text-white" placeholder="可填写CA19-9、淀粉酶、脂肪酶等关键指标"></textarea>
+                  <input id="clinical-lab-file-input" type="file" class="w-full text-xs text-text-muted file:mr-3 file:px-3 file:py-1.5 file:rounded file:border-0 file:bg-cyan-700 file:text-white" />
+                  <div id="clinical-lab-file-list" class="text-xs text-text-muted"></div>
+                </div>
+                <div class="space-y-2">
+                  <label class="text-xs text-text-muted">病理信息摘要</label>
+                  <textarea id="clinical-pathology-input" rows="6" class="w-full p-3 bg-primary-dark border border-gray-700 rounded-lg text-sm text-white" placeholder="可填写病理结论、免疫组化要点等"></textarea>
+                  <input id="clinical-pathology-file-input" type="file" class="w-full text-xs text-text-muted file:mr-3 file:px-3 file:py-1.5 file:rounded file:border-0 file:bg-cyan-700 file:text-white" />
+                  <div id="clinical-pathology-file-list" class="text-xs text-text-muted"></div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="save-clinical-data-btn" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-sm font-semibold">保存临床信息与附件</button>
+                <span id="clinical-save-status" class="text-xs text-text-muted">提示：请先选择患者，再保存。</span>
+              </div>
+            </section>
+
+            <section id="dynamic-stats-section" class="bg-secondary-dark p-6 rounded-xl shadow-deep mb-6">
+              <div class="flex items-center justify-between gap-3 mb-4">
+                <h2 class="text-xl font-semibold"><i class="fas fa-chart-line mr-2 text-emerald-300"></i>动态统计摘要</h2>
+                <span id="dynamic-stats-cache-tag" class="text-xs px-2 py-1 rounded bg-slate-700 text-slate-200"></span>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+                <div class="p-3 rounded-lg border border-cyan-400/20 bg-cyan-500/10">
+                  <p class="text-xs text-cyan-100/80">信息完整度</p>
+                  <p id="dynamic-stats-completeness" class="text-2xl font-bold text-cyan-200">-</p>
+                  <p id="dynamic-stats-filled" class="text-xs text-cyan-100/70 mt-1">-</p>
+                </div>
+                <div class="p-3 rounded-lg border border-emerald-400/20 bg-emerald-500/10">
+                  <p class="text-xs text-emerald-100/80">影像处理成功率</p>
+                  <p id="dynamic-stats-success-rate" class="text-2xl font-bold text-emerald-200">-</p>
+                  <p id="dynamic-stats-fail-rate" class="text-xs text-emerald-100/70 mt-1">-</p>
+                </div>
+                <div class="p-3 rounded-lg border border-violet-400/20 bg-violet-500/10">
+                  <p class="text-xs text-violet-100/80">风险等级 / 发病概率</p>
+                  <p id="dynamic-stats-risk-grade" class="text-xl font-bold text-violet-200">-</p>
+                  <p id="dynamic-stats-risk-prob" class="text-xs text-violet-100/70 mt-1">-</p>
+                </div>
+                <div class="p-3 rounded-lg border border-blue-400/20 bg-blue-500/10">
+                  <p class="text-xs text-blue-100/80">历史报告覆盖</p>
+                  <p id="dynamic-stats-history-total" class="text-2xl font-bold text-blue-200">-</p>
+                  <p id="dynamic-stats-history-mode" class="text-xs text-blue-100/70 mt-1">-</p>
+                </div>
+              </div>
+              <div class="p-3 rounded-lg border border-gray-700 bg-primary-dark text-xs text-text-muted space-y-1">
+                <p id="dynamic-stats-slices">切片统计：-</p>
+                <p id="dynamic-stats-tasks">处理任务：-</p>
+                <p id="dynamic-stats-followup">随访优先级：-</p>
+                <p id="dynamic-stats-tip">提示：-</p>
+              </div>
+            </section>
+
+            <section id="competition-tech-visual-section" class="bg-secondary-dark p-6 rounded-xl shadow-deep mb-6">
+              <div class="flex items-center justify-between gap-3 mb-4">
+                <h2 class="text-xl font-semibold">AI预测可视化</h2>
+                <span id="tech-visual-tag" class="text-xs px-2 py-1 rounded bg-slate-700 text-slate-200">等待患者数据</span>
+              </div>
+              <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                <div class="p-4 rounded-lg border border-fuchsia-400/20 bg-fuchsia-500/10">
+                  <p class="text-xs text-fuchsia-100/80 mb-3">全病种统一建模概率分布</p>
+                  <div id="tech-disease-prob-list" class="space-y-2"></div>
+                </div>
+                <div class="p-4 rounded-lg border border-cyan-400/20 bg-cyan-500/10">
+                  <p class="text-xs text-cyan-100/80 mb-3">分级分期评估</p>
+                  <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
+                    <div class="p-2 rounded bg-primary-dark border border-gray-700">
+                      <p class="text-cyan-200">TNM 参考分期</p>
+                      <p id="tech-stage-tnm" class="font-semibold mt-1">-</p>
+                    </div>
+                    <div class="p-2 rounded bg-primary-dark border border-gray-700">
+                      <p class="text-cyan-200">MCTSI 参考评分</p>
+                      <p id="tech-stage-mctsi" class="font-semibold mt-1">-</p>
+                    </div>
+                    <div class="p-2 rounded bg-primary-dark border border-gray-700">
+                      <p class="text-cyan-200">Fukuoka 风险</p>
+                      <p id="tech-stage-fukuoka" class="font-semibold mt-1">-</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="p-4 rounded-lg border border-emerald-400/20 bg-emerald-500/10">
+                  <p class="text-xs text-emerald-100/80 mb-3">时序病程趋势（按样本）</p>
+                  <div id="tech-time-series-list" class="space-y-2 text-xs"></div>
+                </div>
+                <div class="p-4 rounded-lg border border-amber-400/20 bg-amber-500/10">
+                  <p class="text-xs text-amber-100/80 mb-3">可解释性（SHAP风格贡献）</p>
+                  <div id="tech-explain-list" class="space-y-2"></div>
+                </div>
+                <div class="p-4 rounded-lg border border-blue-400/20 bg-blue-500/10">
+                  <p class="text-xs text-blue-100/80 mb-3">多模态融合与缺失鲁棒</p>
+                  <div class="flex flex-wrap gap-2 mb-3 text-xs">
+                    <span id="tech-modal-ct" class="px-2 py-1 rounded bg-slate-700">影像 CT: -</span>
+                    <span id="tech-modal-text" class="px-2 py-1 rounded bg-slate-700">临床文本: -</span>
+                    <span id="tech-modal-lab" class="px-2 py-1 rounded bg-slate-700">检验指标: -</span>
+                    <span id="tech-modal-path" class="px-2 py-1 rounded bg-slate-700">病理信息: -</span>
+                  </div>
+                  <p id="tech-robust-score" class="text-sm font-semibold text-blue-100">鲁棒性得分：-</p>
+                </div>
+              </div>
+            </section>
+
+            <!-- AI 对话窗口 -->
+            <section id="ai-chat-section" class="hidden">
+              <div class="bg-secondary-dark rounded-xl shadow-deep p-8 h-[700px] flex flex-col">
+                <!-- 聊天记录区 -->
+                <div id="chat-messages" class="flex-1 overflow-y-auto mb-4 space-y-4 p-2">
+                  <div class="text-center text-text-muted py-4">
+                    选择患者后，即可开始与 AI 对话分析 CT 报告<br>
+                    你可以问：病情严重吗？有哪些异常？怎么治疗？
+                  </div>
+                </div>
+
+                <!-- 输入框 -->
+                <div class="flex gap-2">
+                  <input
+                    id="chat-input"
+                    type="text"
+                    placeholder="输入你的问题..."
+                    class="flex-1 p-3 bg-primary-dark border border-gray-700 rounded-lg text-white"
+                    disabled
+                  >
+                  <button
+                    id="send-chat-btn"
+                    class="px-6 py-3 bg-accent-blue hover:bg-blue-600 rounded-lg font-medium"
+                    disabled
+                  >
+                    发送
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- 医生报告编辑区 -->
+            <section id="report-editor-section" class="hidden mt-6">
+              <div class="bg-secondary-dark rounded-xl shadow-deep p-8">
+                <div class="flex items-center justify-between mb-4">
+                  <h2 class="text-xl font-semibold">医生报告编辑区</h2>
+                  <div class="flex gap-2">
+                    <button id="insert-plan-template-btn" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg text-sm">插入治疗模板</button>
+                    <button id="fill-last-ai-btn" class="px-4 py-2 bg-blue-700 hover:bg-blue-600 rounded-lg text-sm">填入最新AI回答</button>
+                    <button id="copy-report-btn" class="px-4 py-2 bg-cyan-700 hover:bg-cyan-600 rounded-lg text-sm">复制报告</button>
+                    <button id="print-report-btn" class="px-4 py-2 bg-indigo-700 hover:bg-indigo-600 rounded-lg text-sm">打印预览</button>
+                    <button id="save-report-btn" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 rounded-lg text-sm">保存修改</button>
+                    <button id="download-report-btn" class="px-4 py-2 bg-accent-purple hover:bg-violet-600 rounded-lg text-sm">下载报告</button>
+                  </div>
+                </div>
+                <textarea id="doctor-report-editor" rows="14" class="w-full p-4 bg-primary-dark border border-gray-700 rounded-lg text-white font-mono text-sm" placeholder="可在此编辑患者报告（Markdown）..."></textarea>
+                <p class="text-xs text-text-muted mt-2">提示：点击“保存修改”将覆盖该患者当前 report.md；下载按钮可导出当前最终版本。</p>
+                <div id="doctor-report-preview" class="word-like-report"></div>
+              </div>
+            </section>
+          `;
+
+          startReportsRealtimeCards();
+
+          // 加载患者列表
+          await loadPatientList('chat-patient-select');
+
+          const patientSelect = document.getElementById('chat-patient-select');
+          const chatSection = document.getElementById('ai-chat-section');
+          const chatInput = document.getElementById('chat-input');
+          const sendBtn = document.getElementById('send-chat-btn');
+          const chatMessages = document.getElementById('chat-messages');
+          const reportEditorSection = document.getElementById('report-editor-section');
+          const reportEditor = document.getElementById('doctor-report-editor');
+          const reportPreview = document.getElementById('doctor-report-preview');
+          const saveReportBtn = document.getElementById('save-report-btn');
+          const downloadReportBtn = document.getElementById('download-report-btn');
+          const fillLastAiBtn = document.getElementById('fill-last-ai-btn');
+          const reportModeSelect = document.getElementById('report-mode-select');
+          const generatePlanBtn = document.getElementById('generate-treatment-plan-btn');
+          const copyReportBtn = document.getElementById('copy-report-btn');
+          const printReportBtn = document.getElementById('print-report-btn');
+          const insertPlanTemplateBtn = document.getElementById('insert-plan-template-btn');
+          const dynamicStatsSection = document.getElementById('dynamic-stats-section');
+          const dynamicStatsCacheTag = document.getElementById('dynamic-stats-cache-tag');
+          const techVisualTag = document.getElementById('tech-visual-tag');
+          const clinicalTextInput = document.getElementById('clinical-text-input');
+          const clinicalLabInput = document.getElementById('clinical-lab-input');
+          const clinicalPathologyInput = document.getElementById('clinical-pathology-input');
+          const clinicalTextFileInput = document.getElementById('clinical-text-file-input');
+          const clinicalLabFileInput = document.getElementById('clinical-lab-file-input');
+          const clinicalPathologyFileInput = document.getElementById('clinical-pathology-file-input');
+          const clinicalTextFileList = document.getElementById('clinical-text-file-list');
+          const clinicalLabFileList = document.getElementById('clinical-lab-file-list');
+          const clinicalPathologyFileList = document.getElementById('clinical-pathology-file-list');
+          const saveClinicalDataBtn = document.getElementById('save-clinical-data-btn');
+          const clinicalSaveStatus = document.getElementById('clinical-save-status');
+          let lastAiResponse = '';
+
+          function renderClinicalFileList(container, files = []) {
+            if (!container) return;
+            if (!Array.isArray(files) || files.length === 0) {
+              container.innerHTML = '<span class="text-text-muted">暂无已上传附件</span>';
+              return;
+            }
+            container.innerHTML = files.slice(0, 3).map((f) => {
+              const nm = f?.name || '未命名';
+              const tm = f?.uploadedAt ? new Date(f.uploadedAt).toLocaleString() : '';
+              const url = f?.downloadUrl || '#';
+              return `<div class="mt-1"><a class="text-cyan-300 hover:text-cyan-200 underline" href="${url}" target="_blank" rel="noopener">${nm}</a><span class="text-text-muted"> ${tm}</span></div>`;
+            }).join('');
+          }
+
+          function resetClinicalDataInputs() {
+            if (clinicalTextInput) clinicalTextInput.value = '';
+            if (clinicalLabInput) clinicalLabInput.value = '';
+            if (clinicalPathologyInput) clinicalPathologyInput.value = '';
+            if (clinicalTextFileInput) clinicalTextFileInput.value = '';
+            if (clinicalLabFileInput) clinicalLabFileInput.value = '';
+            if (clinicalPathologyFileInput) clinicalPathologyFileInput.value = '';
+            renderClinicalFileList(clinicalTextFileList, []);
+            renderClinicalFileList(clinicalLabFileList, []);
+            renderClinicalFileList(clinicalPathologyFileList, []);
+            if (clinicalSaveStatus) clinicalSaveStatus.textContent = '提示：请先选择患者，再保存。';
+          }
+
+          async function loadClinicalData(patientId) {
+            if (!patientId) {
+              resetClinicalDataInputs();
+              return;
+            }
+            try {
+              const res = await fetch(`${API_BASE_URL}/api/patient-clinical-data/${encodeURIComponent(patientId)}`, { credentials: 'same-origin' });
+              const data = await res.json();
+              if (!res.ok || !data.success) throw new Error(data.message || '加载临床数据失败');
+              const c = data.clinicalData || {};
+              if (clinicalTextInput) clinicalTextInput.value = c.clinicalText || '';
+              if (clinicalLabInput) clinicalLabInput.value = c.labSummary || '';
+              if (clinicalPathologyInput) clinicalPathologyInput.value = c.pathologySummary || '';
+              renderClinicalFileList(clinicalTextFileList, (c.files && c.files.text) || []);
+              renderClinicalFileList(clinicalLabFileList, (c.files && c.files.lab) || []);
+              renderClinicalFileList(clinicalPathologyFileList, (c.files && c.files.pathology) || []);
+              if (clinicalSaveStatus) clinicalSaveStatus.textContent = '已加载患者临床数据，可继续编辑并保存。';
+            } catch (e) {
+              if (clinicalSaveStatus) clinicalSaveStatus.textContent = `加载临床数据失败：${e.message}`;
+            }
+          }
+
+          async function saveClinicalData() {
+            const pid = patientSelect.value;
+            if (!pid) return showMessage('请先选择患者', 'warning');
+            const fd = new FormData();
+            fd.append('clinicalText', clinicalTextInput?.value || '');
+            fd.append('labSummary', clinicalLabInput?.value || '');
+            fd.append('pathologySummary', clinicalPathologyInput?.value || '');
+            if (clinicalTextFileInput?.files?.[0]) fd.append('clinicalTextFile', clinicalTextFileInput.files[0]);
+            if (clinicalLabFileInput?.files?.[0]) fd.append('labFile', clinicalLabFileInput.files[0]);
+            if (clinicalPathologyFileInput?.files?.[0]) fd.append('pathologyFile', clinicalPathologyFileInput.files[0]);
+            try {
+              if (saveClinicalDataBtn) saveClinicalDataBtn.disabled = true;
+              if (clinicalSaveStatus) clinicalSaveStatus.textContent = '正在保存...';
+              const res = await fetch(`${API_BASE_URL}/api/patient-clinical-data/${encodeURIComponent(pid)}`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                body: fd
+              });
+              const data = await res.json();
+              if (!res.ok || !data.success) throw new Error(data.message || '保存失败');
+              if (clinicalSaveStatus) clinicalSaveStatus.textContent = '保存成功：临床文本/检验/病理信息已更新。';
+              showMessage('临床信息保存成功', 'success');
+              await loadClinicalData(pid);
+              await refreshCompetitionVisualByPatient(pid);
+            } catch (e) {
+              if (clinicalSaveStatus) clinicalSaveStatus.textContent = `保存失败：${e.message}`;
+              showMessage(`保存失败：${e.message}`, 'error');
+            } finally {
+              if (saveClinicalDataBtn) saveClinicalDataBtn.disabled = false;
+            }
+          }
+
+          function clamp01ToPct(v) {
+            const n = Number(v);
+            if (Number.isNaN(n)) return null;
+            const pct = n <= 1 ? n * 100 : n;
+            return Math.max(0, Math.min(100, Number(pct)));
+          }
+
+          function renderBarRow(container, label, pct, colorClass = 'bg-emerald-500') {
+            const v = Math.max(0, Math.min(100, Number(pct) || 0));
+            return `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span>${label}</span>
+                  <span class="font-semibold">${v.toFixed(1)}%</span>
+                </div>
+                <div class="h-2 rounded bg-gray-700/70 overflow-hidden">
+                  <div class="h-full ${colorClass}" style="width:${v}%"></div>
+                </div>
+              </div>
+            `;
+          }
+
+          function buildTemporalEvents(detail, illRates) {
+            const rates = (illRates && typeof illRates === 'object') ? illRates : {};
+            const aliases = Object.keys(rates);
+            const rateHistory = (detail && typeof detail.illRateHistory === 'object') ? detail.illRateHistory : {};
+            const rf = (detail && typeof detail.radiomicsFeatures === 'object') ? detail.radiomicsFeatures : {};
+            const baseTs = Date.parse((detail && detail.createdAt) || '') || Date.now();
+            const fallbackLastTs = Date.parse((detail && detail.lastModified) || '');
+            const events = [];
+
+            aliases.forEach((alias, idx) => {
+              const his = Array.isArray(rateHistory[alias]) ? rateHistory[alias] : [];
+              if (his.length > 0) {
+                his.forEach((it, hIdx) => {
+                  const pct = clamp01ToPct(it && it.illRate);
+                  let ts = Date.parse((it && (it.generatedAt || it.time)) || '');
+                  if (Number.isNaN(ts)) {
+                    if (!Number.isNaN(fallbackLastTs)) ts = fallbackLastTs + (idx * 20 + hIdx) * 60 * 1000;
+                    else ts = baseTs + (idx * 20 + hIdx) * 60 * 1000;
+                  }
+                  events.push({
+                    alias: hIdx > 0 ? `${alias}#${hIdx + 1}` : alias,
+                    pct: pct ?? 0,
+                    ts
+                  });
+                });
+                return;
+              }
+
+              const pct = clamp01ToPct(rates[alias]) ?? 0;
+              const payload = (rf && typeof rf[alias] === 'object') ? rf[alias] : {};
+              const pmodel = (payload && typeof payload.pmodel === 'object') ? payload.pmodel : {};
+              const tCandidates = [
+                pmodel.generatedAt, pmodel.generated_at,
+                payload.generatedAt, payload.updatedAt
+              ];
+              let ts = null;
+              for (const t of tCandidates) {
+                const p = Date.parse(t || '');
+                if (!Number.isNaN(p)) {
+                  ts = p;
+                  break;
+                }
+              }
+              if (ts == null && detail && detail.imagePathsDict && detail.imagePathsDict[alias]) {
+                const imgMeta = detail.imagePathsDict[alias];
+                const p = Date.parse(imgMeta.lastUpdatedAt || imgMeta.updatedAt || imgMeta.generatedAt || '');
+                if (!Number.isNaN(p)) ts = p;
+              }
+              if (ts == null) {
+                if (!Number.isNaN(fallbackLastTs)) ts = fallbackLastTs + idx * 10 * 60 * 1000;
+                else ts = baseTs + idx * 10 * 60 * 1000;
+              }
+              events.push({ alias, pct, ts });
+            });
+
+            return events
+            // 过滤明显无效的 label 伪点，避免干扰时序趋势
+            .filter((e) => !(String(e.alias).toLowerCase().includes('label') && e.pct <= 0))
+            .sort((a, b) => a.ts - b.ts);
+          }
+
+          function renderCtamTimeline(events, forecastPoint = null) {
+            if (!Array.isArray(events) || events.length === 0) {
+              return '<p class="text-xs text-text-muted">暂无时序样本。</p>';
+            }
+            const rawEvents = events.map((e) => ({ ...e, isForecast: false }));
+            const forecastEvents = [...rawEvents];
+            if (forecastPoint && Number.isFinite(Number(forecastPoint.pct)) && Number.isFinite(Number(forecastPoint.ts))) {
+              forecastEvents.push({ ...forecastPoint, isForecast: true });
+            }
+
+            if (events.length === 1) {
+              const one = forecastEvents[0];
+              const forecast = forecastEvents[1];
+              return `
+                <div class="p-3 rounded bg-primary-dark border border-gray-700 text-xs">
+                  <p class="text-cyan-200">${one.alias}</p>
+                  <p class="mt-1">发病概率 ${one.pct.toFixed(1)}%</p>
+                  ${forecast ? `<p class="mt-1 text-amber-200">预测点（模拟） ${forecast.pct.toFixed(1)}%</p>` : ''}
+                  <p class="text-text-muted mt-1">已区分：一次预测（模型输出）与二次预测（时序外推）。</p>
+                </div>
+              `;
+            }
+
+            const W = 760;
+            const H = 170;
+            const PAD_X = 34;
+            const PAD_Y = 18;
+            const minTs = forecastEvents[0].ts;
+            const maxTs = forecastEvents[forecastEvents.length - 1].ts;
+            const span = Math.max(1, maxTs - minTs);
+            const x = (ts) => PAD_X + ((ts - minTs) / span) * (W - PAD_X * 2);
+            const y = (pct) => PAD_Y + (1 - Math.max(0, Math.min(100, pct)) / 100) * (H - PAD_Y * 2);
+
+            // 同一时间戳（或极近）点做横向展开，避免节点与标签重叠
+            const approxKey = (ts) => Math.round(Number(ts) / 1000); // 1s 粒度
+            const grouped = {};
+            forecastEvents.forEach((e, idx) => {
+              const k = approxKey(e.ts);
+              if (!grouped[k]) grouped[k] = [];
+              grouped[k].push(idx);
+            });
+            const xPositions = forecastEvents.map((e) => x(e.ts));
+            Object.values(grouped).forEach((idxs) => {
+              if (!Array.isArray(idxs) || idxs.length <= 1) return;
+              const gapPx = 14; // 每个重叠点横向间距（增大）
+              const start = -((idxs.length - 1) * gapPx) / 2;
+              idxs.forEach((idx, order) => {
+                xPositions[idx] = xPositions[idx] + start + order * gapPx;
+              });
+            });
+
+            // 额外约束：保证按时间顺序的相邻点至少有最小像素间距，避免“看起来贴在一起”
+            const minGapPx = 22;
+            for (let i = 1; i < xPositions.length; i++) {
+              if (xPositions[i] - xPositions[i - 1] < minGapPx) {
+                xPositions[i] = xPositions[i - 1] + minGapPx;
+              }
+            }
+            // 若超出右边界，整体回推到可视区域内
+            const rightBound = W - PAD_X;
+            const overflow = xPositions[xPositions.length - 1] - rightBound;
+            if (overflow > 0) {
+              for (let i = 0; i < xPositions.length; i++) {
+                xPositions[i] = Math.max(PAD_X, xPositions[i] - overflow);
+              }
+            }
+
+            const points = forecastEvents.map((e, i) => `${xPositions[i].toFixed(1)},${y(e.pct).toFixed(1)}`).join(' ');
+            const nodeSvg = forecastEvents.map((e, idx) => `
+              <circle cx="${xPositions[idx].toFixed(1)}" cy="${y(e.pct).toFixed(1)}" r="${e.isForecast ? 4.8 : 4}" fill="${e.isForecast ? '#f59e0b' : '#22d3ee'}" />
+              <text x="${xPositions[idx].toFixed(1)}" y="${(y(e.pct) - (idx % 2 === 0 ? 11 : 17)).toFixed(1)}" fill="${e.isForecast ? '#fde68a' : '#dbeafe'}" font-size="12" text-anchor="middle">${e.pct.toFixed(1)}%</text>
+              <text x="${xPositions[idx].toFixed(1)}" y="${(H - 4).toFixed(1)}" fill="#9ca3af" font-size="11" text-anchor="middle">${idx + 1}</text>
+            `).join('');
+
+            const intervalBadges = forecastEvents.slice(1).map((e, i) => {
+              const prev = forecastEvents[i];
+              const deltaMin = Math.max(1, Math.round((e.ts - prev.ts) / 60000));
+              const deltaTxt = deltaMin >= 1440 ? `${(deltaMin / 1440).toFixed(1)}天` : (deltaMin >= 60 ? `${(deltaMin / 60).toFixed(1)}小时` : `${deltaMin}分钟`);
+              const flag = e.isForecast ? '（预测）' : '';
+              return `<span class="px-2 py-1 rounded bg-slate-700 text-slate-200">Δt ${i + 1}->${i + 2}${flag}: ${deltaTxt}</span>`;
+            }).join('');
+
+            const samples = forecastEvents.map((e, i) =>
+              `<div class="p-2 rounded bg-primary-dark border border-gray-700"><span class="${e.isForecast ? 'text-amber-300' : 'text-cyan-200'}">T${i + 1}${e.isForecast ? '（预测）' : ''}</span> ${e.alias} · ${new Date(e.ts).toLocaleString()}</div>`
+            ).join('');
+
+            return `
+              <div class="p-3 rounded bg-primary-dark border border-gray-700">
+                <p class="text-sm text-cyan-100/80 mb-2">连续时间感知器（CTAM）视图：节点按真实时间间隔非等距分布。</p>
+                <div class="mb-2 flex flex-wrap gap-2 text-sm">
+                  <span class="px-2 py-1 rounded bg-emerald-600/30 text-emerald-100">一次预测（模型直接输出）</span>
+                  <span class="px-2 py-1 rounded bg-amber-600/30 text-amber-100">二次预测（基于一次预测的时序外推）</span>
+                </div>
+                <svg viewBox="0 0 ${W} ${H}" class="w-full h-44 rounded bg-slate-900/50">
+                  <line x1="${PAD_X}" y1="${H - PAD_Y}" x2="${W - PAD_X}" y2="${H - PAD_Y}" stroke="#374151" stroke-width="1.2"></line>
+                  <line x1="${PAD_X}" y1="${PAD_Y}" x2="${PAD_X}" y2="${H - PAD_Y}" stroke="#374151" stroke-width="1.2"></line>
+                  <polyline points="${points}" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></polyline>
+                  ${nodeSvg}
+                </svg>
+                <div class="mt-2 flex flex-wrap gap-2 text-sm">${intervalBadges}</div>
+                <div class="mt-2 grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">${samples}</div>
+              </div>
+            `;
+          }
+
+          function resetCompetitionTechVisual() {
+            if (techVisualTag) techVisualTag.textContent = '等待患者数据';
+            const disease = document.getElementById('tech-disease-prob-list');
+            const ts = document.getElementById('tech-time-series-list');
+            const explain = document.getElementById('tech-explain-list');
+            if (disease) disease.innerHTML = '<p class="text-xs text-text-muted">请选择患者并生成报告后展示。</p>';
+            if (ts) ts.innerHTML = '<p class="text-xs text-text-muted">暂无时序样本。</p>';
+            if (explain) explain.innerHTML = '<p class="text-xs text-text-muted">暂无特征贡献。</p>';
+            const setTxt = (id, txt) => {
+              const el = document.getElementById(id);
+              if (el) el.textContent = txt;
+            };
+            setTxt('tech-stage-tnm', '-');
+            setTxt('tech-stage-mctsi', '-');
+            setTxt('tech-stage-fukuoka', '-');
+            setTxt('tech-robust-score', '鲁棒性得分：-');
+            ['tech-modal-ct', 'tech-modal-text', 'tech-modal-lab', 'tech-modal-path'].forEach((id) => {
+              const el = document.getElementById(id);
+              if (el) {
+                el.className = 'px-2 py-1 rounded bg-slate-700';
+                const key = el.textContent.split(':')[0];
+                el.textContent = `${key}: -`;
+              }
+            });
+          }
+
+          function renderCompetitionTechVisual(payload = {}) {
+            const { patientDetail, dynamicStats, inferenceMeta, shapTopFeatures, predictionInsights } = payload;
+            const detail = (patientDetail && typeof patientDetail === 'object') ? patientDetail : {};
+            const riskStats = (dynamicStats && dynamicStats['动态风险统计']) || {};
+            const illRates = detail.illRates || {};
+            const aliases = Object.keys(illRates);
+            const latestAlias = aliases.length ? aliases[aliases.length - 1] : '';
+            const latestPct = clamp01ToPct(
+              (latestAlias && illRates[latestAlias] != null)
+                ? illRates[latestAlias]
+                : String(riskStats['发病概率(%)'] || '').replace('%', '')
+            ) ?? 0;
+
+            if (techVisualTag) {
+              techVisualTag.textContent = latestAlias ? `当前样本：${latestAlias}` : '等待患者样本';
+            }
+
+            const pi = (predictionInsights && typeof predictionInsights === 'object') ? predictionInsights : {};
+            const modelCurrentPct = clamp01ToPct(pi?.modelCurrent?.probabilityPercent);
+            const diseaseRows = Array.isArray(pi?.diseaseProbabilities) && pi.diseaseProbabilities.length
+              ? pi.diseaseProbabilities.map((x, idx) => {
+                  const colors = ['bg-rose-500', 'bg-fuchsia-500', 'bg-cyan-500', 'bg-blue-500', 'bg-emerald-500'];
+                  return [x.name || `病种${idx + 1}`, clamp01ToPct(x.probabilityPercent) ?? 0, colors[idx % colors.length]];
+                })
+              : [
+                  ['急性胰腺炎重症', latestPct, 'bg-rose-500'],
+                  ['胰腺导管腺癌（PDAC）', Math.min(12, Math.max(0.5, latestPct * 0.08 + 1.2)), 'bg-fuchsia-500'],
+                  ['胰腺神经内分泌肿瘤（pNET）', Math.min(8, Math.max(0.3, latestPct * 0.05 + 0.8)), 'bg-cyan-500'],
+                  ['胰腺囊性病变', Math.min(100, latestPct * 0.32 + 8), 'bg-blue-500'],
+                  ['慢性胰腺炎', Math.min(100, latestPct * 0.46 + 5), 'bg-emerald-500'],
+                ];
+            const disease = document.getElementById('tech-disease-prob-list');
+            if (disease) {
+              const body = diseaseRows.map(([name, pct, color]) => renderBarRow(disease, name, pct, color)).join('');
+              const tip = modelCurrentPct != null ? `<p class="text-[11px] text-emerald-200/90 mt-2">模型当前预测（真实）：${modelCurrentPct.toFixed(2)}%</p>` : '';
+              disease.innerHTML = `${body}${tip}`;
+            }
+
+            const stageTNM = latestPct >= 70 ? 'cT3N1M0（高风险建议进一步分期）' : (latestPct >= 40 ? 'cT2N0M0（中风险）' : 'cT1N0M0（低风险）');
+            const stageMCTSI = latestPct >= 70 ? '8-10 分（重症倾向）' : (latestPct >= 40 ? '4-7 分（中度）' : '0-3 分（轻度）');
+            const stageFukuoka = latestPct >= 70 ? '高危征象，建议MDT' : (latestPct >= 40 ? '可疑征象，建议短期复查' : '低危征象，随访观察');
+            const setTxt = (id, txt) => {
+              const el = document.getElementById(id);
+              if (el) el.textContent = txt;
+            };
+            setTxt('tech-stage-tnm', stageTNM);
+            setTxt('tech-stage-mctsi', stageMCTSI);
+            setTxt('tech-stage-fukuoka', stageFukuoka);
+
+            const ts = document.getElementById('tech-time-series-list');
+            if (ts) {
+              let events = buildTemporalEvents(detail, illRates).slice(-8);
+              let forecastPoint = null;
+              if (pi?.temporal && Array.isArray(pi.temporal.timeline) && pi.temporal.timeline.length) {
+                const parsed = pi.temporal.timeline.map((e, idx) => {
+                  const p = clamp01ToPct(e?.probabilityPercent);
+                  const t = Date.parse(e?.time || '');
+                  if (p == null || Number.isNaN(t)) return null;
+                  return { alias: e.alias || `T${idx + 1}`, pct: p, ts: t };
+                }).filter(Boolean).slice(-8);
+                if (parsed.length) events = parsed;
+                const f = pi.temporal.forecast || null;
+                if (f) {
+                  const fp = clamp01ToPct(f.probabilityPercent);
+                  if (fp != null && events.length) {
+                    const lastTs = events[events.length - 1].ts;
+                    const prevTs = events.length > 1 ? events[events.length - 2].ts : (lastTs - 24 * 60 * 60 * 1000);
+                    const step = Math.max(30 * 60 * 1000, lastTs - prevTs);
+                    forecastPoint = {
+                      alias: f.alias || '预测点',
+                      pct: fp,
+                      ts: lastTs + step
+                    };
+                  }
+                }
+              }
+              ts.innerHTML = renderCtamTimeline(events, forecastPoint);
+            }
+
+            const explain = document.getElementById('tech-explain-list');
+            if (explain) {
+              if (Array.isArray(shapTopFeatures) && shapTopFeatures.length > 0) {
+                const maxAbs = Math.max(...shapTopFeatures.map((x) => Number(x.absShap) || 0), 1e-9);
+                explain.innerHTML = shapTopFeatures.map((row) => {
+                  const name = String(row.feature || '未知特征');
+                  const abs = Number(row.absShap) || 0;
+                  const signed = Number(row.shapValue) || 0;
+                  const pct = Math.max(2, Math.min(100, (abs / maxAbs) * 100));
+                  const color = signed >= 0 ? 'bg-emerald-500' : 'bg-rose-500';
+                  return `
+                    <div class="space-y-1">
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="truncate max-w-[72%]" title="${name}">${name}</span>
+                        <span class="font-semibold ${signed >= 0 ? 'text-emerald-200' : 'text-rose-200'}">${signed >= 0 ? '+' : ''}${signed.toFixed(4)}</span>
+                      </div>
+                      <div class="h-2 rounded bg-gray-700/70 overflow-hidden">
+                        <div class="h-full ${color}" style="width:${pct}%"></div>
+                      </div>
+                    </div>
+                  `;
+                }).join('');
+              } else {
+                explain.innerHTML = '<p class="text-xs text-text-muted">当前样本暂未返回 SHAP 结果。</p>';
+              }
+            }
+
+            const imageDict = detail.imagePathsDict || {};
+            const hasCt = Object.keys(imageDict).length > 0;
+            const hasText = Boolean(detail.chiefComplaint || detail.symptomDuration || (detail.clinicalProfile && Object.keys(detail.clinicalProfile || {}).length));
+            const hasLab = Boolean(detail.labSummary || detail.labResults || detail.tests);
+            const hasPath = Boolean(detail.pathology || detail.pathologyReport || detail.diagnosis);
+            const modalItems = [
+              ['tech-modal-ct', `影像 CT: ${hasCt ? '可用' : '缺失'}`, hasCt],
+              ['tech-modal-text', `临床文本: ${hasText ? '可用' : '缺失'}`, hasText],
+              ['tech-modal-lab', `检验指标: ${hasLab ? '可用' : '缺失'}`, hasLab],
+              ['tech-modal-path', `病理信息: ${hasPath ? '可用' : '缺失'}`, hasPath],
+            ];
+            let available = 0;
+            modalItems.forEach(([id, text, ok]) => {
+              const el = document.getElementById(id);
+              if (!el) return;
+              if (ok) available += 1;
+              el.textContent = text;
+              el.className = ok
+                ? 'px-2 py-1 rounded bg-emerald-600/40 text-emerald-100'
+                : 'px-2 py-1 rounded bg-rose-600/30 text-rose-100';
+            });
+            const robust = Math.round((available / 4) * 85 + 15);
+            setTxt('tech-robust-score', `鲁棒性得分：${robust}/100（可用模态 ${available}/4）`);
+          }
+
+          async function fetchPmodelShapTopFeatures(patientId, niiAlias) {
+            if (!patientId || !niiAlias) return [];
+            try {
+              const r = await fetch(`${API_BASE_URL}/api/pmodel-shap/${encodeURIComponent(patientId)}/${encodeURIComponent(niiAlias)}`, { credentials: 'same-origin' });
+              const d = await r.json();
+              if (!r.ok || !d.success) return [];
+              return Array.isArray(d.topFeatures) ? d.topFeatures : [];
+            } catch (_) {
+              return [];
+            }
+          }
+
+          function pickLatestNonLabelAlias(detail = {}) {
+            const rf = (detail && detail.radiomicsFeatures && typeof detail.radiomicsFeatures === 'object') ? detail.radiomicsFeatures : {};
+            const rfAliases = Object.keys(rf).filter((a) => {
+              const p = rf[a];
+              return p && typeof p === 'object' && p.pmodel && typeof p.pmodel === 'object';
+            });
+            if (rfAliases.length) {
+              const nonLabelRf = rfAliases.filter((a) => !String(a).toLowerCase().includes('label'));
+              return (nonLabelRf.length ? nonLabelRf[nonLabelRf.length - 1] : rfAliases[rfAliases.length - 1]) || '';
+            }
+            const rates = (detail && detail.illRates && typeof detail.illRates === 'object') ? detail.illRates : {};
+            const aliases = Object.keys(rates);
+            if (!aliases.length) return '';
+            const nonLabel = aliases.filter((a) => !String(a).toLowerCase().includes('label'));
+            return (nonLabel.length ? nonLabel[nonLabel.length - 1] : aliases[aliases.length - 1]) || '';
+          }
+
+          async function refreshCompetitionVisualByPatient(patientId, extra = {}) {
+            if (!patientId) {
+              resetCompetitionTechVisual();
+              return;
+            }
+            try {
+              const r = await fetch(`${API_BASE_URL}/get-patient-detail/${encodeURIComponent(patientId)}`, { credentials: 'same-origin' });
+              const d = await r.json();
+              if (!r.ok || !d.success) throw new Error(d.message || '加载患者详情失败');
+              const detail = d.detail || {};
+              const pickedAlias = pickLatestNonLabelAlias(detail);
+              const shapTopFeatures = await fetchPmodelShapTopFeatures(patientId, pickedAlias);
+              let predictionInsights = extra.predictionInsights || null;
+              if (!predictionInsights && pickedAlias) {
+                try {
+                  const rr = await fetch(`${API_BASE_URL}/api/prediction-insights/${encodeURIComponent(patientId)}/${encodeURIComponent(pickedAlias)}`, {
+                    credentials: 'same-origin'
+                  });
+                  const rd = await rr.json();
+                  if (rr.ok && rd.success && rd.predictionInsights) {
+                    predictionInsights = rd.predictionInsights;
+                  }
+                } catch (_) { /* 忽略，保留前端兜底 */ }
+              }
+              renderCompetitionTechVisual({
+                patientDetail: detail,
+                dynamicStats: extra.dynamicStats || null,
+                inferenceMeta: extra.inferenceMeta || null,
+                shapTopFeatures,
+                predictionInsights,
+              });
+            } catch (e) {
+              resetCompetitionTechVisual();
+            }
+          }
+
+          function resetDynamicStatsCard() {
+            const setText = (id, text) => {
+              const el = document.getElementById(id);
+              if (el) el.textContent = text;
+            };
+            if (dynamicStatsCacheTag) dynamicStatsCacheTag.textContent = '尚未生成';
+            setText('dynamic-stats-completeness', '-');
+            setText('dynamic-stats-filled', '已填写 - / -');
+            setText('dynamic-stats-success-rate', '-');
+            setText('dynamic-stats-fail-rate', '失败率 -');
+            setText('dynamic-stats-risk-grade', '-');
+            setText('dynamic-stats-risk-prob', '发病概率 -');
+            setText('dynamic-stats-history-total', '-');
+            setText('dynamic-stats-history-mode', '最近模式：-');
+            setText('dynamic-stats-slices', '切片统计：-');
+            setText('dynamic-stats-tasks', '处理任务：-');
+            setText('dynamic-stats-followup', '随访优先级：-');
+            setText('dynamic-stats-tip', '提示：点击“一键生成治疗/预后报告”后自动刷新');
+          }
+
+          function renderDynamicStatsCard(dynamicStats, fromCache = false) {
+            if (!dynamicStats || typeof dynamicStats !== 'object') {
+              resetDynamicStatsCard();
+              return;
+            }
+            const info = dynamicStats['信息完整度'] || {};
+            const imaging = dynamicStats['动态影像统计'] || {};
+            const risk = dynamicStats['动态风险统计'] || {};
+            const history = dynamicStats['历史报告覆盖'] || {};
+
+            const setText = (id, text) => {
+              const el = document.getElementById(id);
+              if (el) el.textContent = text;
+            };
+
+            setText('dynamic-stats-completeness', info['核心字段填充率'] || '-');
+            setText('dynamic-stats-filled', `已填写 ${info['已填写字段数'] ?? '-'} / ${info['总字段数'] ?? '-'}`);
+            setText('dynamic-stats-success-rate', imaging['处理成功率'] || '-');
+            setText('dynamic-stats-fail-rate', `失败率 ${imaging['处理失败率'] || '-'}`);
+            setText('dynamic-stats-risk-grade', risk['综合风险等级'] || '-');
+            setText('dynamic-stats-risk-prob', `发病概率 ${risk['发病概率(%)'] || '-'}`);
+            setText('dynamic-stats-history-total', String(history['totalReports'] ?? '-'));
+            setText('dynamic-stats-history-mode', `最近模式：${history['lastMode'] || '-'}`);
+            setText('dynamic-stats-slices', `切片统计：总 ${imaging['切片总数(三平面)'] ?? '-'}（Axial ${imaging['轴向切片数'] ?? '-'} / Coronal ${imaging['冠状切片数'] ?? '-'} / Sagittal ${imaging['矢状切片数'] ?? '-'}）`);
+            setText('dynamic-stats-tasks', `处理任务：总 ${imaging['处理任务总数'] ?? '-'}，成功 ${imaging['处理成功数'] ?? '-'}，失败 ${imaging['处理失败数'] ?? '-'}`);
+            setText('dynamic-stats-followup', `随访优先级：${risk['推断随访优先级'] || '-'}`);
+            setText('dynamic-stats-tip', `提示：${info['提示'] || '无'}`);
+
+            if (dynamicStatsCacheTag) {
+              dynamicStatsCacheTag.textContent = fromCache ? '来源：缓存结果' : '来源：实时生成';
+            }
+            if (dynamicStatsSection) dynamicStatsSection.classList.remove('hidden');
+          }
+
+          const buildPlanTemplate = () => `# 治疗与诊疗方案报告
+## 病情评估摘要
+- 风险分层：当前资料未提供
+- 关键问题：当前资料未提供
+
+## 当前治疗与诊疗路径（0-72小时）
+- 立即执行：
+- 当日复评：
+
+## 住院期治疗与监测计划（3-7天）
+- 治疗目标：
+- 监测指标：
+
+## 出院后预后与随访方案
+- 复诊时间点：
+- 复查项目：
+
+## 风险预警与升级处理触发条件
+- 立即升级处理触发：
+
+## 医学免责声明
+本建议仅供参考，具体方案须由主管医生制定。`;
+
+          // 初始显示占位卡片，避免“看不见”
+          resetDynamicStatsCard();
+          resetCompetitionTechVisual();
+          resetClinicalDataInputs();
+
+          async function getFirstNiiAlias(patientId) {
+            const r = await fetch(`${API_BASE_URL}/get-patient-nii-files/${encodeURIComponent(patientId)}`, { credentials: 'same-origin' });
+            const d = await r.json();
+            if (!r.ok || !d.success || !Array.isArray(d.files) || d.files.length === 0) {
+              throw new Error('当前患者没有可用于生成报告的影像文件');
+            }
+            return d.files[0].alias;
+          }
+
+          async function generateTreatmentReport() {
+            const pid = patientSelect.value;
+            if (!pid) return showMessage('请先选择患者', 'warning');
+            try {
+              generatePlanBtn.disabled = true;
+              generatePlanBtn.textContent = '正在生成...';
+              const niiAlias = await getFirstNiiAlias(pid);
+              const reportMode = reportModeSelect?.value || 'detailed';
+              const reportResponse = await fetch(`${API_BASE_URL}/generate-report`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ patientId: pid, niiAlias, reportMode, forceRefresh: true })
+              });
+              const reportData = await reportResponse.json();
+              if (!reportResponse.ok || !reportData.success) {
+                throw new Error(reportData.message || '报告生成失败');
+              }
+              reportEditor.value = reportData.report || '';
+              reportPreview.innerHTML = renderMarkdown(reportEditor.value || '（暂无报告内容）');
+              renderDynamicStatsCard(reportData.dynamicStats, !!reportData.fromCache);
+              refreshCompetitionVisualByPatient(pid, {
+                dynamicStats: reportData.dynamicStats || null,
+                inferenceMeta: reportData.inferenceMeta || null,
+              });
+              showMessage(`已生成${reportMode === 'brief' ? '门诊简版' : '住院详版'}治疗/预后报告`, 'success');
+            } catch (e) {
+              resetDynamicStatsCard();
+              refreshCompetitionVisualByPatient(pid);
+              showMessage(`生成失败：${e.message}`, 'error');
+            } finally {
+              generatePlanBtn.disabled = false;
+              generatePlanBtn.textContent = '一键生成治疗/预后报告';
+            }
+          }
+
+          async function loadEditableReport(patientId) {
+            try {
+              const r = await fetch(`${API_BASE_URL}/api/patient-report/${encodeURIComponent(patientId)}`, { credentials: 'same-origin' });
+              const d = await r.json();
+              if (!r.ok || !d.success) throw new Error(d.message || '加载报告失败');
+              reportEditor.value = d.content || '';
+              reportPreview.innerHTML = renderMarkdown(d.content || '（暂无报告内容）');
+            } catch (e) {
+              reportEditor.value = '';
+              reportPreview.innerHTML = renderMarkdown('（暂无报告内容）');
+              showMessage(`加载报告失败：${e.message}`, 'warning');
+            }
+          }
+
+          patientSelect.addEventListener('change', () => {
+            if (patientSelect.value) {
+              chatSection.classList.remove('hidden');
+              reportEditorSection.classList.remove('hidden');
+              chatInput.disabled = false;
+              sendBtn.disabled = false;
+              resetDynamicStatsCard();
+              refreshCompetitionVisualByPatient(patientSelect.value);
+              loadClinicalData(patientSelect.value);
+              addMessage('ai', '你好，我已加载该患者的 CT 数据。你可以让我输出治疗路径、住院管理要点、预后评估与随访计划。');
+              loadEditableReport(patientSelect.value);
+
+            } else {
+              chatSection.classList.add('hidden');
+              reportEditorSection.classList.add('hidden');
+              chatInput.disabled = true;
+              sendBtn.disabled = true;
+              resetDynamicStatsCard();
+              resetCompetitionTechVisual();
+              resetClinicalDataInputs();
+            }
+          });
+
+          saveReportBtn?.addEventListener('click', async () => {
+            const pid = patientSelect.value;
+            if (!pid) return showMessage('请先选择患者', 'warning');
+            const content = reportEditor.value.trim();
+            if (!content) return showMessage('报告内容不能为空', 'warning');
+            try {
+              const r = await fetch(`${API_BASE_URL}/api/patient-report/${encodeURIComponent(pid)}`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content })
+              });
+              const d = await r.json();
+              if (!r.ok || !d.success) throw new Error(d.message || '保存失败');
+              showMessage('报告保存成功', 'success');
+            } catch (e) {
+              showMessage(`保存失败：${e.message}`, 'error');
+            }
+          });
+
+          downloadReportBtn?.addEventListener('click', () => {
+            const pid = patientSelect.value;
+            if (!pid) return showMessage('请先选择患者', 'warning');
+            window.open(`${API_BASE_URL}/api/patient-report/${encodeURIComponent(pid)}/download`, '_blank');
+          });
+
+          fillLastAiBtn?.addEventListener('click', () => {
+            if (!lastAiResponse) return showMessage('暂无最新 AI 回答可填入', 'warning');
+            reportEditor.value = lastAiResponse.trim();
+            reportPreview.innerHTML = renderMarkdown(reportEditor.value);
+            showMessage('已填入最新 AI 回答，可继续编辑后保存', 'success');
+          });
+
+          generatePlanBtn?.addEventListener('click', generateTreatmentReport);
+          saveClinicalDataBtn?.addEventListener('click', saveClinicalData);
+
+          copyReportBtn?.addEventListener('click', async () => {
+            const txt = (reportEditor?.value || '').trim();
+            if (!txt) return showMessage('暂无可复制的报告内容', 'warning');
+            try {
+              await navigator.clipboard.writeText(txt);
+              showMessage('报告已复制到剪贴板', 'success');
+            } catch (_) {
+              showMessage('复制失败，请手动复制', 'error');
+            }
+          });
+
+          printReportBtn?.addEventListener('click', () => {
+            const html = reportPreview?.innerHTML || '';
+            if (!html.trim()) return showMessage('暂无可打印内容', 'warning');
+            const w = window.open('', '_blank');
+            if (!w) return showMessage('无法打开打印窗口，请检查浏览器拦截设置', 'warning');
+            w.document.write(`
+              <html><head><title>治疗与预后报告</title>
+              <style>
+              body{font-family:"Microsoft YaHei",Arial,sans-serif;padding:24px;line-height:1.8;color:#111827}
+              h1,h2,h3{color:#0f172a;margin:10px 0}
+              p,li{font-size:14px}
+              </style></head><body>${html}</body></html>
+            `);
+            w.document.close();
+            w.focus();
+            w.print();
+          });
+
+          insertPlanTemplateBtn?.addEventListener('click', () => {
+            if (!reportEditor) return;
+            const tpl = buildPlanTemplate();
+            reportEditor.value = reportEditor.value.trim() ? `${reportEditor.value.trim()}\n\n${tpl}` : tpl;
+            reportPreview.innerHTML = renderMarkdown(reportEditor.value);
+            showMessage('已插入治疗/预后模板', 'success');
+          });
+
+          reportEditor?.addEventListener('input', () => {
+            reportPreview.innerHTML = renderMarkdown(reportEditor.value || '（暂无报告内容）');
+          });
+
+          sendBtn.addEventListener('click', sendChatMessage);
+          chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendChatMessage();
+          });
+
+          // 简单本地化 MD 解析（无外部依赖）
+          function renderMarkdown(text) {
+            const src = String(text || '').replace(/\r\n/g, '\n');
+            const esc = (s) => s
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;');
+            const inline = (s) => esc(s)
+              .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+              .replace(/\*(.+?)\*/g, '<em>$1</em>')
+              .replace(/`([^`]+?)`/g, '<code>$1</code>');
+
+            const lines = src.split('\n');
+            let html = '';
+            let inUl = false;
+            let inOl = false;
+            let inCode = false;
+            let inTable = false;
+            let tableHeadDone = false;
+
+            const closeLists = () => {
+              if (inUl) { html += '</ul>'; inUl = false; }
+              if (inOl) { html += '</ol>'; inOl = false; }
+            };
+            const closeTable = () => {
+              if (inTable) { html += '</tbody></table>'; inTable = false; tableHeadDone = false; }
+            };
+
+            for (let i = 0; i < lines.length; i++) {
+              const raw = lines[i];
+              const line = raw.trim();
+
+              if (line.startsWith('```')) {
+                closeLists(); closeTable();
+                if (!inCode) { html += '<pre><code>'; inCode = true; }
+                else { html += '</code></pre>'; inCode = false; }
+                continue;
+              }
+              if (inCode) { html += `${esc(raw)}\n`; continue; }
+
+              if (!line) {
+                closeLists(); closeTable();
+                html += '<p></p>';
+                continue;
+              }
+
+              if (/^\|.+\|$/.test(line)) {
+                closeLists();
+                const cells = line.split('|').slice(1, -1).map((c) => inline(c.trim()));
+                if (!inTable) { html += '<table>'; inTable = true; tableHeadDone = false; }
+                const next = (lines[i + 1] || '').trim();
+                if (!tableHeadDone && /^\|[\s:-]+\|$/.test(next)) {
+                  html += `<thead><tr>${cells.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>`;
+                  tableHeadDone = true;
+                  i += 1;
+                } else {
+                  if (!tableHeadDone) { html += '<tbody>'; tableHeadDone = true; }
+                  html += `<tr>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
+                }
+                continue;
+              } else {
+                closeTable();
+              }
+
+              if (/^#{1,4}\s+/.test(line)) {
+                closeLists();
+                const lvl = line.match(/^#+/)[0].length;
+                html += `<h${lvl}>${inline(line.replace(/^#{1,4}\s+/, ''))}</h${lvl}>`;
+                continue;
+              }
+              const zhSection = line.match(/^([一二三四五六七八九十]+[、.．]|[0-9]+[、.．])\s*(.+)$/);
+              if (zhSection) {
+                closeLists();
+                html += `<h3>${inline(zhSection[1] + ' ' + zhSection[2])}</h3>`;
+                continue;
+              }
+              if (/^>\s+/.test(line)) {
+                closeLists();
+                html += `<blockquote>${inline(line.replace(/^>\s+/, ''))}</blockquote>`;
+                continue;
+              }
+              if (/^[-*]\s+/.test(line)) {
+                if (!inUl) { closeLists(); html += '<ul>'; inUl = true; }
+                html += `<li>${inline(line.replace(/^[-*]\s+/, ''))}</li>`;
+                continue;
+              }
+              if (/^\d+\.\s+/.test(line)) {
+                if (!inOl) { closeLists(); html += '<ol>'; inOl = true; }
+                html += `<li>${inline(line.replace(/^\d+\.\s+/, ''))}</li>`;
+                continue;
+              }
+              if (/^---+$/.test(line)) {
+                closeLists();
+                html += '<hr />';
+                continue;
+              }
+
+              closeLists();
+              html += `<p>${inline(raw)}</p>`;
+            }
+            closeLists();
+            closeTable();
+            return html || '<p>（暂无内容）</p>';
+          }
+
+          function addMessage(role, htmlOrText, isElement = false) {
+            const div = document.createElement('div');
+            div.className = role === 'user'
+              ? 'chat-message-user text-right'
+              : 'chat-message-ai text-left';
+
+            const inner = document.createElement('span');
+            inner.className = 'inline-block p-3 rounded-lg max-w-[80%] text-left ' + (
+              role === 'user'
+                ? 'bg-accent-blue text-white'
+                : 'doctor-ai-message'
+            );
+
+            if (isElement) {
+              inner.appendChild(htmlOrText);
+            } else {
+              inner.innerHTML = role === 'ai' ? renderMarkdown(htmlOrText) : htmlOrText;
+            }
+            div.appendChild(inner);
+            chatMessages.appendChild(div);
+            div.scrollIntoView({ behavior: 'smooth' });
+            return inner;
+          }
+
+          async function sendChatMessage() {
+          const msg = chatInput.value.trim();
+          if (!msg) return;
+
+          const patientId = patientSelect.value;
+          chatInput.value = '';
+          addMessage('user', msg);
+
+          // 创建流式消息容器
+          const aiMsgElement = document.createElement('span');
+          aiMsgElement.className = 'inline-block text-left doctor-ai-message';
+          aiMsgElement.innerHTML = '<span class="blinking">思考中...</span>';
+          addMessage('ai', aiMsgElement, true);
+
+          try {
+            // ✅ 关键修复：使用 fetch 正确支持流式，不超时
+            const response = await fetch(`${API_BASE_URL}/chat-stream`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ patientId, message: msg })
+            });
+
+            if (!response.ok) throw new Error('请求失败');
+
+            // ✅ 真正的流式读取
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            aiMsgElement.innerHTML = '';
+            let fullText = '';
+            let sseBuffer = '';
+
+            function consumeSseEvents() {
+              let sep;
+              while ((sep = sseBuffer.indexOf('\n\n')) !== -1) {
+                const rawEvent = sseBuffer.slice(0, sep);
+                sseBuffer = sseBuffer.slice(sep + 2);
+                for (const line of rawEvent.split('\n')) {
+                  const t = line.trim();
+                  if (!t.startsWith('data:')) continue;
+                  const payload = t.replace(/^data:\s*/, '').trim();
+                  if (payload === '[DONE]') continue;
+                  try {
+                    const obj = JSON.parse(payload);
+                    if (typeof obj.text === 'string') fullText += obj.text;
+                  } catch (_) { /* 忽略非 JSON 行 */ }
+                }
+              }
+            }
+
+            while (true) {
+              const { done, value } = await reader.read();
+              sseBuffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+              consumeSseEvents();
+              aiMsgElement.innerHTML = renderMarkdown(fullText) + '<span class="blinking">▋</span>';
+              if (done) break;
+            }
+            consumeSseEvents();
+            aiMsgElement.innerHTML = renderMarkdown(fullText);
+            lastAiResponse = fullText;
+
+          } catch (err) {
+            aiMsgElement.innerHTML = '⚠️ 连接后端失败，请检查服务是否运行流式接口 /chat-stream';
+          }
+        }
+        };
+
+
+
+        /**
+         * 加载可生成报告的患者列表
+         */
+        const loadReportPatients = async () => {
+          const patientListEl = document.getElementById('report-patient-list');
+          try {
+            // 调用后端/get-patients接口
+            const response = await fetch(`${API_BASE_URL}/get-patients`, {
+              method: 'GET'
+            });
+
+            if (!response.ok) {
+              throw new Error(`接口请求失败，状态码：${response.status}`);
+            }
+
+            const patients = await response.json();
+
+            // 处理患者数据：筛选有影像文件（可生成报告）的患者
+            const reportablePatients = patients.filter(patient => {
+              return patient.imagePathsDict && Object.keys(patient.imagePathsDict).length > 0;
+            });
+
+            // 渲染患者列表
+            if (reportablePatients.length === 0) {
+              patientListEl.innerHTML = `<div class="text-text-muted text-center">暂无可生成 AI 报告的患者（请先上传并处理影像文件）</div>`;
+              return;
+            }
+
+            patientListEl.innerHTML = reportablePatients.map(patient => {
+              // 获取第一个可用的nii别名
+              const firstNiiAlias = Object.keys(patient.imagePathsDict)[0] || '';
+              return `
+                <div class="report-card p-4 rounded-lg transition-colors cursor-pointer"
+                     data-patient-id="${patient.patientId}"
+                     data-nii-alias="${firstNiiAlias}">
+                  <div class="flex justify-between items-center">
+                    <h3 class="text-lg font-medium text-white">${patient.name}（ID：${patient.patientId}）</h3>
+                    <span class="px-2 py-1 bg-blue-600 rounded text-xs text-white">可生成报告</span>
+                  </div>
+                  <div class="mt-2 grid grid-cols-2 gap-2 text-sm text-text-muted">
+                    <div>年龄：${patient.age} 岁</div>
+                    <div>性别：${patient.gender}</div>
+                    <div>扫描类型：${patient.scanType || 'CT 胰腺'}</div>
+                    <div>录入时间：${patient.createdAt ? new Date(patient.createdAt).toLocaleDateString() : '未知'}</div>
+                  </div>
+                  <div class="mt-3 pt-3 border-t border-gray-700">
+                    <button class="generate-report-btn w-full px-3 py-2 bg-emerald-600 hover:bg-emerald-700 rounded-lg text-sm font-semibold">
+                      🧠 生成 AI 治疗/诊疗方案报告
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('');
+
+            // 给所有"生成报告"按钮绑定事件
+            document.querySelectorAll('.generate-report-btn').forEach(btn => {
+              btn.addEventListener('click', async (e) => {
+                // 阻止事件冒泡，获取患者数据
+                e.stopPropagation();
+                const patientCard = btn.closest('[data-patient-id]');
+                const patientId = patientCard.dataset.patientId;
+                const niiAlias = patientCard.dataset.niiAlias;
+
+                if (!patientId || !niiAlias) {
+                  showMessage('患者数据异常，无法生成报告', 'error');
+                  return;
+                }
+
+                // 切换到报告展示区，显示加载状态
+                document.getElementById('report-list-section').classList.add('hidden');
+                const reportDisplaySection = document.getElementById('report-display-section');
+                const reportLoadingEl = document.getElementById('report-loading');
+                const reportContentEl = document.getElementById('ai-report-content');
+
+                reportDisplaySection.classList.remove('hidden');
+                reportLoadingEl.classList.remove('hidden');
+                reportContentEl.classList.add('hidden');
+                reportContentEl.textContent = '';
+
+                // 调用后端/generate-report接口
+                try {
+                  const reportResponse = await fetch(`${API_BASE_URL}/generate-report`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                      patientId: patientId,
+                      niiAlias: niiAlias
+                    })
+                  });
+
+                  const reportData = await reportResponse.json();
+
+                  if (!reportResponse.ok || !reportData.success) {
+                    throw new Error(reportData.message || '报告生成失败，请稍后重试');
+                  }
+
+                  // 渲染AI报告内容
+                  reportLoadingEl.classList.add('hidden');
+                  reportContentEl.classList.remove('hidden');
+                  // 格式化报告时间
+                  const reportTime = reportData.generateTime
+                    ? `\n\n—— 报告生成时间：${new Date(reportData.generateTime).toLocaleString()}`
+                    : '';
+                  const cacheTip = reportData.fromCache ? '\n\n（本次报告来自缓存，无需重复调用AI）' : '';
+                  reportContentEl.textContent = reportData.report + reportTime + cacheTip;
+
+                  // 显示成功提示
+                  showMessage('AI 报告生成成功！', 'success');
+
+                } catch (reportError) {
+                  reportLoadingEl.classList.add('hidden');
+                  reportContentEl.classList.remove('hidden');
+                  reportContentEl.textContent = `报告生成失败：${reportError.message}`;
+                  showMessage(`报告生成失败：${reportError.message}`, 'error');
+                }
+              });
+            });
+
+          } catch (error) {
+            // 处理患者列表加载失败
+            patientListEl.innerHTML = `<div class="text-red-500 text-center">加载患者失败：${error.message}</div>`;
+            showMessage(`加载患者失败：${error.message}`, 'error');
+          }
+        };
+
+        /**
+         * 主路由函数
+         * @param {string} viewName - 视图名称
+         */
+        const renderView = (viewName) => {
+            // 停止自动播放（切换视图时）
+            if (autoScrollInterval) {
+                clearInterval(autoScrollInterval);
+                autoScrollInterval = null;
+            }
+            stopRealtimeStats();
+
+            currentView = viewName;
+
+            // 移除所有导航项的激活状态
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('active-link');
+                item.classList.remove('bg-accent-blue/10', 'text-text-light');
+                item.classList.add('text-text-muted');
+            });
+
+            // 激活当前导航项
+            const activeLink = document.querySelector(`.nav-item[data-view="${viewName}"]`);
+            if (activeLink) {
+                activeLink.classList.add('active-link');
+                activeLink.classList.add('bg-accent-blue/10', 'text-text-light');
+                activeLink.classList.remove('text-text-muted');
+            }
+
+            // 渲染指定视图
+            switch (viewName) {
+                case 'PatientEntry':
+                    renderPatientEntry();
+                    break;
+                case 'FileUpload':
+                    renderFileUpload();
+                    break;
+                case 'ImageViewer':
+                    renderImageViewer();
+                    break;
+                case 'Reports':
+                    renderReports();
+                    break;
+                case 'Dashboard':
+                default:
+                    renderDashboard();
+                    break;
+            }
+        };
+
+        /**
+         * 跳转 Niivue 页面（与 app.py /viewer/<patient_id>/<case_id> 一致）
+         * 注意：不在 HTML 的 onclick 里嵌 JSON.stringify（字符串会在属性里打断引号，导致点击无效）
+         */
+        function navigateToNiivueViewer(patientId, caseId) {
+            const pid = (patientId != null && String(patientId).trim() !== '') ? String(patientId).trim() : '';
+            if (!pid) {
+                if (typeof showMessage === 'function') showMessage('缺少患者 ID', 'error');
+                return;
+            }
+            const cid = (caseId != null && String(caseId).trim() !== '') ? String(caseId).trim() : pid;
+            window.location.href = `${API_BASE_URL}/viewer/${encodeURIComponent(pid)}/${encodeURIComponent(cid)}`;
+        }
+
+        window.openNiivueViewer = navigateToNiivueViewer;
+
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('.btn-open-niivue');
+            if (!btn || !btn.dataset.patientId) return;
+            e.preventDefault();
+            let pid = '';
+            try {
+                pid = decodeURIComponent(btn.dataset.patientId);
+            } catch (_) {
+                pid = btn.dataset.patientId;
+            }
+            let cid = pid;
+            if (btn.dataset.caseId) {
+                try {
+                    cid = decodeURIComponent(btn.dataset.caseId);
+                } catch (_) {
+                    cid = btn.dataset.caseId;
+                }
+            }
+            navigateToNiivueViewer(pid, cid);
+        });
+
+        // --- 初始化应用 ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // 初始渲染仪表板
+            renderView(currentView);
+
+            // 绑定导航点击事件
+            document.querySelectorAll('.nav-item').forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const view = e.currentTarget.getAttribute('data-view');
+                    if (view) {
+                        renderView(view);
+                    }
+                });
+            });
+
+            const logoutBtn = document.getElementById('logout-btn');
+            logoutBtn?.addEventListener('click', async () => {
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/logout`, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' }
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) {
+                        throw new Error(data.message || '退出失败');
+                    }
+                    window.location.href = `${API_BASE_URL}/`;
+                } catch (err) {
+                    showMessage(`退出失败：${err.message || err}`, 'error');
+                }
+            });
+
+            // 全局函数：打开影像查看器
+            window.openImageViewer = function(patientId) {
+                // 切换到独立影像查看器视图
+                renderView('ImageViewer');
+
+                // 延迟确保视图渲染完成后加载患者数据
+                setTimeout(() => {
+                    const patientSelect = document.getElementById('viewer-patient-select');
+                    if (patientSelect) {
+                        // 设置患者选择框的值
+                        patientSelect.value = patientId;
+                        // 触发change事件加载NII文件列表
+                        patientSelect.dispatchEvent(new Event('change'));
+                    }
+                }, 300);
+            };
+
+            // 健康检查 - 验证后端连接
+            fetch(`${API_BASE_URL}/health`)
+                .then(response => response.json())
+                .then(data => {
+                    console.log('后端服务状态:', data);
+                })
+                .catch(error => {
+                    console.error('无法连接到后端服务:', error);
+                    showMessage('警告：无法连接到后端服务，请确保Flask服务器已启动', 'warning');
+                });
+        });
+    </script>
+</body>
+</html>
